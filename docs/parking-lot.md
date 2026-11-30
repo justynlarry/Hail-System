@@ -8913,7 +8913,8 @@ addresses. On production, turning it off is the last step before the first real 
 
 ## 318. The schema diagram does not show `sql/070` to `072`
 
-**Status:** open (found 2026-11-30, the docs review before `v0.13.0`)
+**Status:** resolved 2026-11-30: an "ADDED SINCE (sql/070 to sql/072)" block added to the diagram; every table,
+view, column and trigger from `sql/070` to `072` is in it. Was: open (found 2026-11-30, the docs review before `v0.13.0`)
 
 `docs/db-schema-diagram.md` is drawn through `sql/069` (its last "ADDED SINCE" block, 2026-11-17). It does not show
 today's tables and rules: `contacts`, the view `contacts_current` and `contact_import_batches`/`_rows` (`sql/070`, item

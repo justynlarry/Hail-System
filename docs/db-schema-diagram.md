@@ -472,3 +472,40 @@
  Columns on tables drawn above, not drawn as boxes:
    Settings.JURISDICTION_NEAR_BOUNDARY_M (069, 10 to 1000 m, default 150),
      also on Settings_History.
+
+
+
+ ADDED SINCE  (sql/070 to sql/072, drawn 2026-11-30)
+ ═══════════════════════════════════════════════════════════════════════════
+
+  Contacts (070)              RBI's in-house contact database (item 83): PK
+                              CONTACT_ID, FK BATCH_ID ► Contact_Import_Batches
+                              (no cascade), LINE_NO, PART_NO of PART_COUNT,
+                              SOURCE_ID (RBI's Id, NOT NULL, not blank), names,
+                              ORGANIZATION, CONTACT_TYPE (as typed; not a send
+                              rule), EMAIL_RAW (NULL when none usable),
+                              EMAIL_NORM, ACCOUNT_MGR, PRIORITY_ACCOUNT, NOTES.
+                              UQ (BATCH_ID, LINE_NO, PART_NO). Append-only
+                              (trigger trg_contacts_guard). Joined to
+                              Send_Permission and DNC_List by address, no FK.
+  Contacts_Current (070)      a view, not a table: for each SOURCE_ID, its rows
+                              from the newest committed upload holding it.
+  Contact_Import_Batches ◄    staging for one upload, previewed before Add, like
+    Contact_Import_Rows       the permission import. FK PERMISSION_BATCH_ID ►
+    (070)                     Permission_Import_Batches (UNIQUE, ON DELETE
+                              CASCADE): one upload stages both, and discarding
+                              or sweeping the permission batch takes the contact
+                              batch with it; a committed one is never cascaded
+                              away, because Contacts references it. FK
+                              UPLOADED_BY ► Users. The rows: every source
+                              column, REJECTED, FLAGGED.
+
+ Rules and columns on tables drawn above, not drawn as boxes:
+   Permission_Import_Rows.PART_NO (070) and DNC_Import_Rows.PART_NO (071),
+     each in its table's primary key: one file line can stage several
+     addresses (item 316).
+   Settings.SEND_SANDBOX (default true) and SANDBOX_ADDRESSES (072, item 317),
+     also on Settings_History.
+   Sent_Emails: while Settings.SEND_SANDBOX is on, refused for an address not
+     in SANDBOX_ADDRESSES (trigger sent_emails_sandbox, 072), beside the
+     permission trigger (066).
