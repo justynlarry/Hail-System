@@ -899,7 +899,15 @@ rejections by reason and lists up to 100 of those other than "no email address" 
 the list). **Loaded on `hail-dev` 2026-11-30** by the developer, through the tab, the preview as predicted: one batch;
 61,038 contact rows, 59,244 records, 43,614 rows with an address; 38,963 addresses added to `send_permission` as
 `service_client` (the 38,964th was already there from `sql/dev_permission_seed.sql`, file line 27,424), so 38,977
-service clients in all; 489 contact addresses are on `dnc_list` (kept, never emailed). Slice 5 (docs) the same day.
+service clients in all; 344 distinct contact addresses are on `dnc_list` (kept, never emailed; first given as 489, which
+counted rows, repeated and rejected addresses included). Slice 5 (docs) the same day.
+**Loaded on `rbi-hail01` 2026-11-30** with `v0.13.0`, by the developer, through the Contacts tab. A first try staged the
+same file on the Permission list tab (38,964 to add, no contact batch); it was discarded unadded and the file uploaded on
+the Contacts tab. Checked over SSH: one contact batch and one permission batch, both committed, none open; 61,038 contact
+rows, 59,244 records, 43,614 rows with an address; 38,964 `service_client` permissions; 344 contact addresses on
+`dnc_list` (783 active); no RBI-domain address; records by type the same as `hail-dev`. 578 RentCast agents on
+`rbi-hail01` now pass the permission check; the send sandbox (item 317, on, no addresses) keeps production from emailing
+any of them, and it has no Constant Contact connection (item 183).
 
 **Answers (developer, 2026-11-30):** monthly uploads hold **only new records**, picked by date in the in-house system,
 so an `Id` sent twice (the date windows overlap) takes its newest batch. A change to an old record (a new address, a new

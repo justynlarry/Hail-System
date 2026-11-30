@@ -31,7 +31,7 @@ Update this table as the build moves. Item numbers are in `docs/parking-lot.md`.
 | 4. Secrets | `.env` filled in, except the Constant Contact values (placeholders until item 183) and the domain (96) |
 | 5. Build and start | Built and started 2026-11-05; `status.sh images` all OK |
 | 6. The database | `migrate.sh --apply` from empty, 2026-11-05: `recorded 67, pending 0` (item 305); `recorded 72, pending 0` since `v0.13.0`, 2026-11-30 |
-| 7. Data | First admin, reference and coverage loaded; suppressions copied 2026-11-05, 768 active and 1 removed, the same as `hail-dev` (item 285); backfills done 2026-11-06, every count the same as `hail-dev` (IEM, radar, radar zones, warnings, CoCoRaHS, likelihood); the eight timers enabled, the four nightly ones ran 2026-11-06. settings checked 2026-11-06, all as wanted (item 308). **Open:** the other users, the permission list (item 189; with the contacts table from RBI's contact export, item 83: loaded and checked on `hail-dev` 2026-11-30, 59,244 records and 38,963 addresses; on `rbi-hail01` `sql/070` to `072` are applied with `v0.13.0`, 2026-11-30, and the contacts table and permission list are empty until the upload; the send sandbox is on with no addresses, item 317). Suppressions: 783 active on both machines since the entries typed 2026-11-30 (item 83). The city boundaries are not loaded, by decision (item 190; decision log 2026-11-13, addendum 2026-11-17) |
+| 7. Data | First admin, reference and coverage loaded; suppressions copied 2026-11-05, 768 active and 1 removed, the same as `hail-dev` (item 285); backfills done 2026-11-06, every count the same as `hail-dev` (IEM, radar, radar zones, warnings, CoCoRaHS, likelihood); the eight timers enabled, the four nightly ones ran 2026-11-06. settings checked 2026-11-06, all as wanted (item 308). **Open:** the other users, the permission list (item 189; with the contacts table from RBI's contact export, item 83: loaded and checked on `hail-dev` 2026-11-30, 59,244 records and 38,963 addresses; loaded on `rbi-hail01` 2026-11-30 with `v0.13.0`: 59,244 records, 38,964 service clients; still open: the Constant Contact subscriber export. The send sandbox is on with no addresses, item 317). Suppressions: 783 active on both machines since the entries typed 2026-11-30 (item 83). The city boundaries are not loaded, by decision (item 190; decision log 2026-11-13, addendum 2026-11-17) |
 | 8. Access | `tailscale serve` for the developer, signed in 2026-11-05. The staff Cloudflare tunnel not set up (waits on the domain, 96) |
 | 9. Constant Contact | Not started (item 183) |
 | 10. Checks | `status.sh`: every nightly job OK 2026-11-06; `status.sh images` OK. Backup and restore test passed 2026-11-06, backups scheduled. Role sign-ins checked 2026-11-06 (item 309). **Done** |
@@ -189,8 +189,9 @@ Detail: `docs/server-setup.md`, "Data on a new server" (decided 2026-11-02). In 
       ("RBI service clients") and the Constant Contact subscriber export ("Constant Contact subscribers", Active rows
       only), each dated the day it was exported; check each preview before adding. The counts on the tab must match
       the files. Until this is done the list is empty and nothing can be emailed, by design. Never run
-      `sql/dev_permission_seed.sql` here: it is for `hail-dev`'s rehearsal realtors only.
-      **RBI's contact export (item 83, decision log 2026-11-30):** the service-client list is RBI's full contact
+      `sql/dev_permission_seed.sql` here: it is for `hail-dev`'s rehearsal realtors only. The RBI service-client half
+      is done (the next line); the Constant Contact subscriber export is still to upload.
+- [x] **RBI's contact export (item 83, decision log 2026-11-30):** the service-client list is RBI's full contact
       database, uploaded on the admin page's **Contacts** tab (not the Permission list tab), which fills both the
       permission list (as "RBI service clients") and the contacts table. Needs `sql/070`, `sql/071` (item 316's
       DNC half) and `sql/072` (the send sandbox, item 317), all in the same release: `docker compose run --rm -T loader bash scripts/migrate.sh`, read what is
@@ -198,7 +199,9 @@ Detail: `docs/server-setup.md`, "Data on a new server" (decided 2026-11-02). In 
       was already there from the dev seed), 11 records flagged. The cleaned file is
       `reference/Full_RBI_DB_11_30_2026_split.csv` on `hail-dev` only: copy it here over Tailscale, upload it dated
       2026-11-30, check the preview shows 38,964 addresses to add and 11 flagged, Add, then delete the file on both
-      machines. Later monthly uploads (new records only) go on the same tab.
+      machines. Later monthly uploads (new records only) go on the same tab. **Done on `rbi-hail01` 2026-11-30:**
+      59,244 records, 38,964 service clients, 344 of them on the do-not-contact list (a first upload on the Permission
+      list tab by mistake was discarded unadded).
 - [x] The public data rebuilt by backfill: IEM from 2004, radar (about 2½ hours), the warnings before the radar (item 307), CoCoRaHS, then likelihood.
 - [x] The timers: `sudo cp systemd/* /etc/systemd/system/`, `sudo systemctl daemon-reload`,
       `sudo systemctl enable --now` on the eight `.timer` units.

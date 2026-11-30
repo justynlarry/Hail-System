@@ -33,8 +33,8 @@ Rocky Linux 10.2, on `pve-prod01`) is deployed. It runs release `v0.13.0` (2026-
 never `main`), all 72 migrations are applied by `migrate.sh`, and the public data is backfilled to
 the same counts as `hail-dev`. The suppression list is copied (768 active then; 783 since entries typed on both
 machines 2026-11-30), the eight timers run, backups are scheduled and a restore was tested. It has no Constant
-Contact connection, no permission list or contacts yet (the contact export is uploaded there next, item 83), no
-staff tunnel and no staff accounts, and its send sandbox is on with no addresses (item 317), so it cannot send and
+Contact connection, no staff tunnel and no staff accounts (RBI's contact export is loaded, 38,964 service
+clients, item 83; the Constant Contact subscriber export is not), and its send sandbox is on with no addresses (item 317), so it cannot send and
 only the developer reaches it, over Tailscale. `hail-dev` can SSH to it (`hail-user@100.74.188.103`); it cannot
 connect back (item 306). Racking and UPS are not confirmed here; Irin is enrolled and alerting
 (item 234). `docs/deploy.md`'s status table is the current state: check it, or the box, before
@@ -116,8 +116,9 @@ code is on `rbi-hail01` too, since `v0.9.0`.
   `sent_emails_require_permission` refuses the row. The Send page's address list is
   optional (empty is everyone the list kept). On `hail-dev` the list holds the rehearsal
   realtors (`sql/dev_permission_seed.sql`, dev only) and, since 2026-11-30, RBI's contact
-  export (38,977 service clients; item 83); production's list is empty
-  until the final lists are uploaded (`docs/deploy.md` §7), so it can email no one.
+  export (38,977 service clients; item 83). Production's list holds RBI's contact export
+  (38,964, 2026-11-30); the Constant Contact subscriber export is still to upload
+  (`docs/deploy.md` §7). Either machine emails only the send sandbox's addresses while it is on.
 - **Before a production send.** Items 183 (the paid account) and 96 (the sending domain),
   and the final permission lists loaded on production (item 189). Sending is admin-only
   for the pilot (item 309). Provider chosen 2026-10-06: Constant Contact (decision log, item 119).
