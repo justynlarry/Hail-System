@@ -8275,3 +8275,5 @@ sending is proposed (that would be its own decision).
 CLAUDE.md asks. At the developer's request ("can you please key the rest in for me", then "yes, please key slice 4")
 Claude keyed slice 3 (stage, preview, commit, discard; `permission.py` on the shared splitter) and slice 4 (the admin
 Contacts tab) directly, as for item 313. An exception for item 83 only; the CLAUDE.md rule is unchanged.
+The same day, at the developer's request ("can you please key in the code above"), Claude also keyed item 316's DNC
+half (`sql/071`, `dncimport.py`, its tests); the same exception, for that fix only.

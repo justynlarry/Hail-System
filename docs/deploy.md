@@ -192,8 +192,9 @@ Detail: `docs/server-setup.md`, "Data on a new server" (decided 2026-11-02). In 
       `sql/dev_permission_seed.sql` here: it is for `hail-dev`'s rehearsal realtors only.
       **RBI's contact export (item 83, decision log 2026-11-30):** the service-client list is RBI's full contact
       database, uploaded on the admin page's **Contacts** tab (not the Permission list tab), which fills both the
-      permission list (as "RBI service clients") and the contacts table. Needs `sql/070` (a release with item 83,
-      then `scripts/migrate.sh`). Loaded on `hail-dev` 2026-11-30: 59,244 records, 38,963 addresses added (one more
+      permission list (as "RBI service clients") and the contacts table. Needs `sql/070` and `sql/071` (item 316's
+      DNC half), both in the same release: `docker compose run --rm -T loader bash scripts/migrate.sh`, read what is
+      pending, then `--apply`. Loaded on `hail-dev` 2026-11-30: 59,244 records, 38,963 addresses added (one more
       was already there from the dev seed), 11 records flagged. The cleaned file is
       `reference/Full_RBI_DB_11_30_2026_split.csv` on `hail-dev` only: copy it here over Tailscale, upload it dated
       2026-11-30, check the preview shows 38,964 addresses to add and 11 flagged, Add, then delete the file on both

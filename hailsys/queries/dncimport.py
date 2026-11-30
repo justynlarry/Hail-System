@@ -11,6 +11,8 @@ import re
 import secrets
 from datetime import datetime, timezone
 
+from hailsys.queries.emailaddr import ADDRESS, split_addresses
+
 # Constant Contacts export.
 EXPECTED_HEADERS = {"Email address", "Email status", "Created At"}
 
@@ -23,8 +25,6 @@ TYPED_FILENAME = "typed on the admin page"
 MAX_TYPED = 200
 MAX_NOTE = 200
 
-# The same test as the send page's allow-list.
-_ADDRESS = re.compile(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+")
 
 _DATE_FORMATS = [
         "%Y-%m-%d %H:%M:%S %z",     # 2019-07-09 00:25:06 +0000
@@ -63,27 +63,32 @@ def parse_upload(raw_bytes):
 
     rows = []
     for line_no, row in enumerate(reader, start=2):
-        email = (row.get("Email address") or "").strip()
         status = (row.get("Email status") or "").strip()
         name = " ".join(
             p.strip() for p in (row.get("First name"), row.get("Last name"))
             if p and p.strip())
+        added_at = _parse_date(row.get("Created At"))
 
-        rejected = None
-        if not email:
-            rejected = "no email address"
-        elif "@" not in email:
-            rejected = "not an email address"
-        elif status.lower() != "unsubscribed":
-            rejected = f"status is {status or '(blank)'}, not Unsubscribed"
+        # A cell of several whole addresses is one row each (item 316):  one string holding two
+        # addresses would match neither at send time.  A run-together cell comes back whole and
+        # fails the address test, so a person sees it.
+        for part_no, email in enumerate(split_addresses(row.get("Email address")) or [None], start=1):
+            rejected = None
+            if not email:
+                rejected = "no email address"
+            elif not ADDRESS.fullmatch(email):
+                rejected = "not an email address"
+            elif status.lower() != "unsubscribed":
+                rejected = f"status is {status or '(blank)'}, not Unsubscribed"
 
-        rows.append({
-            "line_no": line_no,
-            "email_raw": email or None,
-            "name_at_add": name or None,
-            "added_at": _parse_date(row.get("Created At")),
-            "rejected": rejected,
-        })
+            rows.append({
+                "line_no": line_no,
+                "part_no": part_no,
+                "email_raw": email,
+                "name_at_add": name or None,
+                "added_at": added_at,
+                "rejected": rejected,
+            })
     return rows, None
 
 
@@ -102,8 +107,8 @@ def parse_typed(text):
     if len(pieces) > MAX_TYPED:
         return [], f"At most {MAX_TYPED} addresses at a time; upload a file for more."
     now = datetime.now(timezone.utc)
-    rows = [{"line_no": n, "email_raw": p, "name_at_add": None, "added_at": now,
-             "rejected": None if _ADDRESS.fullmatch(p) else "not an email address"}
+    rows = [{"line_no": n, "part_no": 1, "email_raw": p, "name_at_add": None, "added_at": now,
+             "rejected": None if ADDRESS.fullmatch(p) else "not an email address"}
             for n, p in enumerate(pieces, start=1)]
     return rows, None
 
@@ -122,8 +127,8 @@ RETURNING batch_id
 
 _INSERT_ROW_SQL = """
 INSERT INTO dnc_import_rows
-    (batch_id, line_no, email_raw, name_at_add, added_at, rejected)
-VALUES (%(batch_id)s, %(line_no)s, %(email_raw)s, %(name_at_add)s,
+    (batch_id, line_no, part_no, email_raw, name_at_add, added_at, rejected)
+VALUES (%(batch_id)s, %(line_no)s, %(part_no)s, %(email_raw)s, %(name_at_add)s,
         %(added_at)s, %(rejected)s)
 """
 
@@ -177,14 +182,14 @@ SELECT r.line_no, r.email_raw, r.name_at_add, r.added_at
 FROM dnc_import_rows r
 LEFT JOIN dnc_list d ON d.email_norm = lower(trim(r.email_raw)) AND d.removed_at IS NULL
 WHERE r.batch_id = %(batch_id)s AND r.rejected IS NULL AND d.dnc_id IS NULL
-ORDER BY r.line_no LIMIT 20
+ORDER BY r.line_no, r.part_no LIMIT 20
 """
 
 _REJECTS_SQL = """
 SELECT line_no, email_raw, rejected
 FROM dnc_import_rows
 WHERE batch_id = %(batch_id)s AND rejected IS NOT NULL
-ORDER BY line_no LIMIT 50
+ORDER BY line_no, part_no LIMIT 50
 """
 
 

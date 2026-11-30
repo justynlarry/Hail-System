@@ -14,7 +14,8 @@ non-breaking spaces, and leaves an unreadable date empty;  typed addresses are s
 and checked;  a batch must say where it came from, never 'unsubscribe' (the hail system's own account, which the
 by-level report credits to our emails);  the commit writes the batch's source and a reason that says how the rows
 came in, skips what is already suppressed and what was rejected;  and the pages are admin only, refuse a missing
-source, and pass the note through.
+source, and pass the note through.  Item 316:  a file cell of several whole addresses is one row each, every one
+reaching dnc_list, and a run-together cell or an address with no domain is rejected whole.
 """
 
 import contextlib
@@ -53,6 +54,28 @@ class ParseUploadTest(unittest.TestCase):
                                                    ",Unsubscribed,10/28/2026", "b@example.test,unsubscribed,10/28/2026"))
         self.assertEqual([r["rejected"] for r in rows],
                          ["status is Active, not Unsubscribed", "not an email address", "no email address", None])
+
+    def test_a_cell_of_several_addresses_is_one_row_each_with_the_line_s_name_and_date(self):
+        rows, _ = dncimport.parse_upload(csv_bytes('"a@example.test; B@example.test, c@example.test",Unsubscribed,10/28/2026',
+                                                   header="Email address,Email status,Created At,First name\n"))
+        self.assertEqual([(r["line_no"], r["part_no"], r["email_raw"], r["rejected"]) for r in rows],
+                         [(2, 1, "a@example.test", None), (2, 2, "B@example.test", None),
+                          (2, 3, "c@example.test", None)])
+        self.assertEqual({r["added_at"] for r in rows}, {datetime(2026, 10, 28)})
+
+    def test_a_run_together_cell_or_an_address_with_no_domain_is_rejected_whole(self):
+        rows, _ = dncimport.parse_upload(csv_bytes("a@example.testb@example.test,Unsubscribed,10/28/2026",
+                                                   "a@localhost,Unsubscribed,10/28/2026",
+                                                   '"a@example.test; nobody",Unsubscribed,10/28/2026'))
+        self.assertEqual([(r["line_no"], r["part_no"], r["email_raw"], r["rejected"]) for r in rows],
+                         [(2, 1, "a@example.testb@example.test", "not an email address"),
+                          (3, 1, "a@localhost", "not an email address"),
+                          (4, 1, "a@example.test; nobody", "not an email address")])
+
+    def test_a_single_address_and_a_typed_one_are_part_one(self):
+        rows, _ = dncimport.parse_upload(csv_bytes("a@example.test,Unsubscribed,10/28/2026"))
+        typed, _ = dncimport.parse_typed("a@example.test b@example.test")
+        self.assertEqual([r["part_no"] for r in rows + typed], [1, 1, 1])
 
     def test_a_non_breaking_space_copied_from_an_email_is_stripped(self):
         rows, _ = dncimport.parse_upload(csv_bytes("a@example.test  ,Unsubscribed,10/28/2026"))
@@ -176,6 +199,15 @@ class StageAndCommitTest(unittest.TestCase):
                 rows, _ = dncimport.parse_upload(csv_bytes(f"{self.addr(name)},Unsubscribed,10/28/2026"))
                 self.commit(self.stage(rows, filename="unsubs.csv", source=source))
                 self.assertEqual(self.listed(name), {self.addr(name): (source, "Uploaded DNC list: unsubs.csv")})
+
+    def test_a_cell_of_two_addresses_stages_and_suppresses_both(self):
+        rows, _ = dncimport.parse_upload(csv_bytes(f'"{self.addr("a")}; {self.addr("b")}",Unsubscribed,10/28/2026'))
+        batch = self.stage(rows, filename="unsubs.csv", source="legacy_import")
+        summary, sample, _ = dncimport.fetch_preview(self.conn, batch["batch_id"])
+        self.assertEqual(summary["to_add"], 2)
+        self.assertEqual([(r["line_no"], r["email_raw"]) for r in sample], [(2, self.addr("a")), (2, self.addr("b"))])
+        self.assertEqual(self.commit(batch), 2)
+        self.assertEqual(set(self.listed("a", "b")), {self.addr("a"), self.addr("b")})
 
     def test_an_unreadable_date_is_dated_now_and_noted(self):
         rows, _ = dncimport.parse_upload(csv_bytes(f"{self.addr('a')},Unsubscribed,10/28/26"))

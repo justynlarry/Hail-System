@@ -922,6 +922,10 @@ without. Whether "DO NOT USE" means "do not contact" or "dead record" is the dev
 1420866, 1462577 and 1445806, typed
 on the admin page on both machines (source `legacy_import`); checked: 774 active on `hail-dev` and on `rbi-hail01`, the
 same six added today on each. 1447311 and 1431654 have no address, so need nothing.
+**Also 2026-11-30 (developer):** 9 addresses that look like RBI's own were added to `dnc_list` on both machines (typed on
+the admin page): one old RBI address at an ISP, three misspellings of RBI's domain, two at a similar domain, and three
+that contain "roofbrokers" in the name. Checked: 783 active on `hail-dev` and on `rbi-hail01`, the same 9 on each. Each
+was one contact record; the contacts rows stay (append-only) and the do-not-contact list now blocks them.
 
 **Background (2026-11-30):**
 - **`Notes`** (232 records). Mostly office working notes (who referred the client, "LM", "call or
@@ -8820,9 +8824,10 @@ summary and a rewritten Denver section to §5.
 
 ## 316. The permission upload rejects a cell holding more than one address
 
-**Status:** open — the permission upload half fixed 2026-11-30 on `hail-dev` (committed with item 83; `permission.py` uses the shared
-splitter in `hailsys/queries/emailaddr.py`, `permission_import_rows.part_no` from `sql/070`); the DNC file upload half is
-still open. Found 2026-11-30, reading RBI's full contact export (item 83)
+**Status:** resolved 2026-11-30, both halves. The permission upload half committed with item 83 (`permission.py` uses
+the shared splitter in `hailsys/queries/emailaddr.py`, `permission_import_rows.part_no` from `sql/070`); the DNC file
+upload half the same day (see the end of this item). Was: open, the DNC half still open. Found 2026-11-30, reading
+RBI's full contact export (item 83)
 
 In `reference/Full_RBI_DB_11_30_2026csv.csv`, 1,550 `Email` cells hold two to four addresses separated by `;`, `,` or
 `&` (`a@x.com; b@y.com`; 1,394 with two, 151 with three, 5 with four). `permission.py:parse_upload` tests the whole cell with `_ADDRESS.fullmatch` and rejects it as "not an email
@@ -8857,6 +8862,16 @@ address. The review and remainder files were deleted. Next step (developer): upl
 
 **When:** before the service-client list is uploaded to `rbi-hail01` (`docs/deploy.md` §7), if the file uploaded still
 has two-address cells; and before any DNC upload from a source other than Constant Contact.
+
+**Resolved 2026-11-30, the DNC half** (keyed by Claude at the developer's request, decision log 2026-11-30).
+`dncimport.parse_upload` now splits a cell with the shared splitter, one staged row per address (`sql/071`:
+`dnc_import_rows.part_no`, in the primary key), and tests each piece with the shared `ADDRESS` test instead of "has an
+`@`", so a run-together cell or an address with no domain is rejected whole and shown on the preview. The typed form
+uses the same test (it had its own copy). Tests in `tests/test_dnc_import.py` (34 OK): a three-address cell is three
+rows with the line's date; a run-together cell, `a@localhost` and an address mixed with junk are rejected; a
+two-address cell reaches `dnc_list` as both addresses. `tests/test_admin_users.py` builds a row by hand and now gives
+`part_no`. Full suite 2,942, one error, that test, fixed and rerun (16 OK). `sql/071` applied on `hail-dev`
+(`recorded 71, pending 0`); `rbi-hail01` gets it in the release with `sql/070`.
 
 **Related:** items 83, 189.
 

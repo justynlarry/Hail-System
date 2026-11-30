@@ -238,7 +238,7 @@ class AdminUsersTest(unittest.TestCase):
 
     def test_discarding_an_upload_removes_it_and_adds_nothing_to_dnc_list(self):
         listed = self.raw.execute("SELECT count(*) AS n FROM dnc_list").fetchone()["n"]
-        token = dncimport.stage(self.raw, rows=[{"line_no": 1, "email_raw": f"x-{self.tag}@example.invalid",
+        token = dncimport.stage(self.raw, rows=[{"line_no": 1, "part_no": 1, "email_raw": f"x-{self.tag}@example.invalid",
                                                  "name_at_add": None, "added_at": None, "rejected": None}],
                                 filename="t.csv", uploaded_by=self.admin, source="manual")
         self.conn.commit()

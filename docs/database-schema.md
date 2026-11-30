@@ -687,8 +687,9 @@ Staging for an admin-uploaded suppression file or addresses typed on the admin p
 for typed entries — who uploaded it, `row_count`, `committed_at` — `NULL` until confirmed, `source`
 — `newsletter`, `manual` or `legacy_import`, required, what the rows become in `dnc_list.source` —
 and `note`, optional, at most 200 characters, added to each row's `reason`); one
-`dnc_import_rows` row per parsed line (`email_raw`, `name_at_add`,
-`added_at`, and `rejected` — `NULL` when the row parsed cleanly, the
+`dnc_import_rows` row per parsed address (`line_no`, `part_no` — which address of the line, since a cell
+holding several whole addresses is one row each, `sql/071`, item 316, and in the primary key with `batch_id` and
+`line_no` — `email_raw`, `name_at_add`, `added_at`, and `rejected` — `NULL` when the row parsed cleanly, the
 reason otherwise). The preview page reads from here, and commit promotes
 from here into `dnc_list`, so what an admin confirms is provably the same
 rows they reviewed, not a re-parse of a file that could have changed. Swept
