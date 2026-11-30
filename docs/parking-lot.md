@@ -8910,3 +8910,20 @@ permission fixtures turn the sandbox off inside each rolled-back test; full suit
 addresses. On production, turning it off is the last step before the first real send (`docs/deploy.md` §11).
 
 **Related:** items 83, 189.
+
+## 318. The schema diagram does not show `sql/070` to `072`
+
+**Status:** open (found 2026-11-30, the docs review before `v0.13.0`)
+
+`docs/db-schema-diagram.md` is drawn through `sql/069` (its last "ADDED SINCE" block, 2026-11-17). It does not show
+today's tables and rules: `contacts`, the view `contacts_current` and `contact_import_batches`/`_rows` (`sql/070`, item
+83), with the FK from `contact_import_batches.permission_batch_id` to `permission_import_batches`;
+`permission_import_rows.part_no` (`070`) and `dnc_import_rows.part_no` (`071`, item 316); and `settings.send_sandbox`,
+`settings.sandbox_addresses` and the trigger `sent_emails_sandbox` (`072`, item 317). `docs/database-schema.md` has them
+all. (First proposed as "missing everything since item 189"; that was a case-sensitive search that missed
+`Send_Permission`. The diagram is only behind by today's three migrations.)
+
+**When:** the next docs pass, before the following release: add an "ADDED SINCE (sql/070 to sql/072)" block in the
+diagram's own style.
+
+**Related:** items 83, 316, 317.

@@ -7,6 +7,25 @@ setting, a migration), MAJOR for a milestone (`v1.0.0` is the pilot, Phase 6).  
 `docs/parking-lot.md` and `docs/decision-log.md`; this names the items.  The repository is public:  nothing here
 names a person, an address or a secret.
 
+## v0.13.0
+
+### Added
+- RBI's contact database (item 83, `sql/070`):  the admin page's new Contacts tab uploads the in-house contact export,
+  previews it, and adds every record to an append-only contacts table, keeping each record's type, account manager,
+  priority and notes, while the same upload adds each usable address to the permission list as a service client.  A
+  search by address, name or company shows each address's permission and do-not-contact state.  Type is kept, not a
+  send rule.  RBI's own domain is rejected; records with a warning typed into a name or the notes are listed on the
+  preview for a person to look at.
+- The send sandbox (item 317, `sql/072`):  while it is on, the database refuses an email to any address not on its
+  short list, set on the admin page's Email tab and logged to the settings history; the send pages say when it is on.
+  On by default:  production stays unable to email anyone until it is turned off, the last step before the first real
+  send.
+
+### Fixed
+- A cell holding several addresses (`a@x.com; b@y.com`) is one address each in the permission list upload and the
+  do-not-contact upload (`sql/071`), where before the permission upload rejected it and the do-not-contact upload
+  stored it as one string that blocked neither (item 316).  A run-together cell is rejected whole for a person to fix.
+
 ## v0.12.0
 
 ### Added
