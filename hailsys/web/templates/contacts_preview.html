@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Preview contacts{% endblock %}
+{% block heading %}Preview: {{ batch.filename }}{% endblock %}
+
+{# Item 83:  what an upload of RBI's contact export would add, to the contacts and to the permission list,
+   before anything is written. #}
+{% block content %}
+{% set c = preview.contacts %}
+{% set p = preview.permission %}
+<div class="page">
+<p class="note">
+    Uploaded by {{ batch.user_name }} at
+    {{ batch.uploaded_at.astimezone(display_tz).strftime('%Y-%m-%d %H:%M') }}.
+    Nothing has been written yet.
+</p>
+<p>Exported <strong>{{ batch.as_of.isoformat() }}</strong>{% if batch.note %}. Note: <strong>{{ batch.note }}</strong>{% endif %}.</p>
+
+<h3>Contacts</h3>
+<ul>
+    <li><strong>{{ '{:,}'.format(c.records) }}</strong> records ({{ '{:,}'.format(c.rows) }} rows, one per address)</li>
+    <li>{{ '{:,}'.format(c.new_ids) }} new, {{ '{:,}'.format(c.held_ids) }} already held: a record already held takes
+        this upload's details</li>
+    {% if c.refused %}
+    <li>{{ '{:,}'.format(c.refused) }} line{{ '' if c.refused == 1 else 's' }} not added: no Id, or the wrong number of columns</li>
+    {% endif %}
+</ul>
+
+{% if preview.types %}
+<div class="table-scroll">
+<table>
+    <thead><tr><th>Type</th><th class="num">Records</th></tr></thead>
+    <tbody>
+    {% for t in preview.types %}
+    <tr><td>{{ t.contact_type }}</td><td class="num">{{ '{:,}'.format(t.records) }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endif %}
+
+<h3>Permission list</h3>
+<ul>
+    <li><strong>{{ '{:,}'.format(p.to_add) }}</strong> addresses would be added as service clients</li>
+    <li>{{ '{:,}'.format(p.already_listed) }} already on the list as service clients, skipped</li>
+    <li>{{ '{:,}'.format(p.rejected) }} not added{% if preview.reasons %}:
+        {% for r in preview.reasons %}{{ '{:,}'.format(r.n) }} {{ r.reason }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</li>
+    {% if p.on_dnc %}
+    <li>{{ '{:,}'.format(p.on_dnc) }} on the do-not-contact list: added, but still never emailed, because that list comes first</li>
+    {% endif %}
+</ul>
+
+{% if preview.flagged %}
+<h3>Records to look at ({{ preview.flagged | length }})</h3>
+<p class="note warning">These have a warning typed into a name or the notes. They are added like any other record.
+    If someone should not be emailed, add their address to the do-not-contact list.</p>
+<div class="table-scroll">
+<table>
+    <thead><tr><th class="num">Line</th><th>Id</th><th>Name</th><th>Type</th><th>Email</th><th>Notes</th><th>Why</th></tr></thead>
+    <tbody>
+    {% for f in preview.flagged %}
+    <tr><td class="num">{{ f.line_no }}</td><td>{{ f.source_id or '' }}</td><td>{{ f.full_name or '' }}</td>
+        <td>{{ f.contact_type or '' }}</td><td>{{ f.emails or '' }}</td><td>{{ f.notes or '' }}</td><td>{{ f.flagged }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endif %}
+
+{% if preview.rejects %}
+<h3>Addresses not added{% if preview.rejects | length == 100 %} (first 100){% endif %}</h3>
+<p class="note">Records with no address are counted above, not listed.</p>
+<div class="table-scroll">
+<table>
+    <thead><tr><th class="num">Line</th><th>Email</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for r in preview.rejects %}
+    <tr><td class="num">{{ r.line_no }}</td><td>{{ r.email_raw or '' }}</td><td>{{ r.rejected }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endif %}
+
+{% if preview.sample %}
+<h3>First {{ preview.sample | length }} addresses to be added</h3>
+<div class="table-scroll">
+<table>
+    <thead><tr><th class="num">Line</th><th>Email</th><th>Name</th></tr></thead>
+    <tbody>
+    {% for r in preview.sample %}
+    <tr><td class="num">{{ r.line_no }}</td><td>{{ r.email_raw }}</td><td>{{ r.name or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endif %}
+
+<div class="send-actions">
+<form method="post" action="{{ url_for('admin.contacts_commit', token=batch.token) }}" class="inline-action">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Add {{ '{:,}'.format(c.records) }} records and {{ '{:,}'.format(p.to_add) }} addresses</button>
+</form>
+<form method="post" action="{{ url_for('admin.contacts_discard', token=batch.token) }}" class="inline-action">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Discard</button>
+</form>
+</div>
+</div>
+{% endblock %}

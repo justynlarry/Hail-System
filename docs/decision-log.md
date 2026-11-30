@@ -8239,3 +8239,39 @@ as well as the `.html`, `.js` and `.css`, an exception to CLAUDE.md's "code is k
 
 **Why:** an address question is answered on one page, with where the house sits against the city line and the storm
 footprints, instead of switching to Territory and finding the spot by eye.
+
+---
+
+## 2026-11-30 — Item 83: RBI's contact database as a contacts table, filled by the same upload as the permission list
+
+**Decision (developer):** waive "do not build ahead of the current phase" for **item 83's contacts store only**. Phase 5's
+remaining work waits on items 183 (the paid Constant Contact account), 96 (the sending domain) and 189's production
+upload, so nothing in the phase is held up by it.
+
+1. **A contacts table** keeps RBI's in-house contact database as it is in the source: one row per record, with RBI's
+   `Id`, names, organization, `Type`, account manager, priority flag and the address, so a person can be looked up and
+   a category reached later if needed ("flexibility is key"). An address that appears under several types keeps all of
+   them (1,667 do in the 2026-11-30 export).
+2. **`Type` plays no part in sending.** Whether someone may be emailed is decided as before: the address on a RentCast
+   listing has an active `send_permission` row and no active `dnc_list` row. A contact filed as `Customer` whose
+   address is on a listing can be emailed like one filed as `Real Estate Agent` (476 of the RentCast agents found in the
+   export carry no agent type at all). The existing safeguards against a second email to one address are unchanged:
+   `realtors` is unique on `email_norm`, one email per recipient per send, the cap, one agent per house.
+3. **One upload fills both.** The admin page takes the contact export once; the same upload stages the contacts and
+   the `service_client` permission rows (deduplicated on the address, as now). Expected to become a monthly task:
+   someone pulls the new records from the in-house system and uploads them.
+4. **`hail-dev` first.** The developer loads it on `hail-dev` and checks the result before anything moves to
+   `rbi-hail01`; the production load is a `docs/deploy.md` §7 step.
+
+Admin-only to read: it is customer data. Nothing from it reaches an export, the matcher, a pull or the send lists except
+through `send_permission`. Plan and open questions in item 83.
+
+**Why:** the permission list keeps only an address and a name, so loading the export through it alone would lose who
+each person is; a separate one-off load would be a second monthly task.
+**Revisit when:** the load on `hail-dev` has been checked (then decide the production load), or a use for `Type` in
+sending is proposed (that would be its own decision).
+
+**Who keys it (developer, 2026-11-30).** Slices 1 and 2 (`sql/070`, the parser) were keyed by the developer as
+CLAUDE.md asks. At the developer's request ("can you please key the rest in for me", then "yes, please key slice 4")
+Claude keyed slice 3 (stage, preview, commit, discard; `permission.py` on the shared splitter) and slice 4 (the admin
+Contacts tab) directly, as for item 313. An exception for item 83 only; the CLAUDE.md rule is unchanged.

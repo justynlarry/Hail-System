@@ -3,6 +3,7 @@ import psycopg
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
 from hailsys.queries import quota, dncimport, ccstate, emailadmin, likelihoodadmin, permission
+from hailsys.queries import contactimport
 from hailsys.db import get_connection
 from hailsys.web.auth import MIN_PASSWORD_LENGTH, hash_password, require_role
 from hailsys.tuning import DISPLAY_TZ, denver_day_bounds
@@ -153,6 +154,8 @@ def _render_admin(form=None, status=200, zone_form=None, trial=None, trial_day=N
         observer_wording = likelihoodadmin.observer_wording_approved(conn)
         suggested_day = likelihoodadmin.suggest_day(conn)
         permission_counts = permission.counts(conn)
+        contact_counts = contactimport.counts(conn)
+        contact_last = contactimport.last_upload(conn)
 
     # "Use these values again" is a link, not a write, it fills the form from an older set and the 
     # admin reviews it, names it, and saves.
@@ -184,6 +187,9 @@ def _render_admin(form=None, status=200, zone_form=None, trial=None, trial_day=N
         permission_bases=permission.BASES,
         permission_counts=permission_counts,
         permission_today=datetime.now(DISPLAY_TZ).date(),
+        contact_counts=contact_counts,
+        contact_last=contact_last,
+        contact_search_min=contactimport.SEARCH_MIN,
         observer_wording=observer_wording,
         zone_layers=likelihoodadmin.LAYERS,
         zone_bands=likelihoodadmin.BANDS,
@@ -725,3 +731,101 @@ def permission_remove():
     else:
         flash(f"{email} was not on the permission list.")
     return _to_permission()
+
+
+# ------ RBI's contact database (item 83) ---------------------------------------------------------
+# One upload of the in-house export fills the contacts table and the service_client permission list
+# together (contactimport.py).  The Permission list tab above stays for the Constant Contact export and
+# for taking one address off.
+
+def _to_contacts():
+    return redirect(url_for("admin.index") + "#contacts")
+
+
+@admin_bp.route("/contacts/upload", methods=["POST"])
+def contacts_upload():
+    try:
+        as_of = date.fromisoformat(request.form.get("as_of") or "")
+    except ValueError:
+        flash("Give the date the export was made.")
+        return _to_contacts()
+    note = (request.form.get("note") or "").strip()
+    if len(note) > contactimport.MAX_NOTE:
+        flash(f"The note is longer than {contactimport.MAX_NOTE} characters.")
+        return _to_contacts()
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        flash("Choose a .csv file first.")
+        return _to_contacts()
+
+    rows, error = contactimport.parse_upload(upload.read())
+    if error:
+        flash(error)
+        return _to_contacts()
+    if not rows:
+        flash("That file has a header but no rows.")
+        return _to_contacts()
+
+    with get_connection() as conn:
+        token = contactimport.stage(conn, rows=rows, filename=upload.filename,
+                                    uploaded_by=g.user["emp_id"], as_of=as_of, note=note)
+    return redirect(url_for("admin.contacts_preview", token=token))
+
+
+@admin_bp.route("/contacts/preview/<token>")
+def contacts_preview(token):
+    with get_connection() as conn:
+        batch = contactimport.fetch_batch(conn, token)
+        if batch is None:
+            flash("That preview has expired or was already used.")
+            return _to_contacts()
+        preview = contactimport.fetch_preview(conn, batch)
+    return render_template("contacts_preview.html", batch=batch, preview=preview, display_tz=DISPLAY_TZ)
+
+
+@admin_bp.route("/contacts/commit/<token>", methods=["POST"])
+def contacts_commit(token):
+    with get_connection() as conn:
+        batch = contactimport.fetch_batch(conn, token)
+        if batch is None:
+            flash("That preview has expired or was already used.")
+            return _to_contacts()
+        if batch["committed_at"] is not None:
+            flash("That file was already imported.")
+            return _to_contacts()
+        try:
+            contacts_added, permission_added = contactimport.commit_batch(
+                conn, batch_id=batch["batch_id"], added_by=g.user["emp_id"])
+        except ValueError:
+            # A second click that got past the check above:  commit_batch marks the batch first.
+            flash("That file was already imported.")
+            return _to_contacts()
+    flash(f"Added {contacts_added:,} contact row{'' if contacts_added == 1 else 's'} and "
+          f"{permission_added:,} address{'' if permission_added == 1 else 'es'} to the permission list "
+          f"from {batch['filename']}.")
+    return _to_contacts()
+
+
+@admin_bp.route("/contacts/discard/<token>", methods=["POST"])
+def contacts_discard(token):
+    with get_connection() as conn:
+        batch = contactimport.fetch_batch(conn, token)
+        if batch is not None and batch["committed_at"] is None:
+            contactimport.discard_batch(conn, batch["batch_id"])
+    flash("Upload discarded.  Nothing was added.")
+    return _to_contacts()
+
+
+@admin_bp.route("/contacts/search")
+def contacts_search():
+    """Read only.  Shows each address's permission and do-not-contact state as the send list would see it."""
+    text = (request.args.get("q") or "").strip()
+    rows, more, error = [], False, None
+    if text:
+        try:
+            with get_connection() as conn:
+                rows, more = contactimport.search(conn, text)
+        except ValueError:
+            error = f"Type at least {contactimport.SEARCH_MIN} characters."
+    return render_template("contacts_search.html", q=text, rows=rows, more=more, error=error,
+                           limit=contactimport.SEARCH_LIMIT, search_min=contactimport.SEARCH_MIN)

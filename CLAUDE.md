@@ -108,8 +108,9 @@ code is on `rbi-hail01` too, since `v0.9.0`.
   the rest out as `no_permission`, `deliver.py` checks again before the Constant Contact
   calls, drip follow-ups stop a recipient whose permission was removed, and the trigger
   `sent_emails_require_permission` refuses the row. The Send page's address list is
-  optional (empty is everyone the list kept). On `hail-dev` only the rehearsal realtors
-  have permission (`sql/dev_permission_seed.sql`, dev only); production's list is empty
+  optional (empty is everyone the list kept). On `hail-dev` the list holds the rehearsal
+  realtors (`sql/dev_permission_seed.sql`, dev only) and, since 2026-11-30, RBI's contact
+  export (38,977 service clients; item 83); production's list is empty
   until the final lists are uploaded (`docs/deploy.md` §7), so it can email no one.
 - **Before a production send.** Items 183 (the paid account) and 96 (the sending domain),
   and the final permission lists loaded on production (item 189). Sending is admin-only
@@ -167,6 +168,14 @@ waived in. (2) **The Address Search map, item 313** (decision log 2026-11-17): T
 match radius, the reports by hail size, the city and county lines near it, and the radar and likelihood layers for one
 day (`hailsys/queries/address_map.py`, `_search_map.html`, `static/search_map.js`). Read only: nothing on it reaches a
 pull, a match, an email or an export.
+
+**Waived in outside the phases, RBI's contact database (item 83; decision log 2026-11-30).** `sql/070` (`contacts`,
+append-only by trigger, the view `contacts_current`, and the staging tables `contact_import_batches`/`_rows`),
+`hailsys/queries/emailaddr.py` (the address splitter the permission upload shares, item 316) and
+`hailsys/queries/contactimport.py`; the admin page's Contacts tab uploads the in-house export, which fills the contacts
+and the `service_client` permission list in one Add, and searches it. `Type` is kept, not a send rule. Loaded on
+`hail-dev` 2026-11-30; not on `rbi-hail01` (it needs a release, then the upload). Slices 3 and 4 were keyed by Claude
+at the developer's request (decision log 2026-11-30).
 
 Phases in order: 0 groundwork → 1 IEM ingest + zip mapping → 2 storm browser
 with CSV export → 3 RentCast listings → 4 accounts → 5 email → 5b radar layers

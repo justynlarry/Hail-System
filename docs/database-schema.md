@@ -133,7 +133,7 @@ setting it correctly.
 ---
 # Tables
 
-Sixty-five tables (`sql/` has 65 `CREATE TABLE`s, counted 2026-11-17, `sql/069` included). The live database also holds `us_gaz`,
+Sixty-eight tables (`sql/` has 68 `CREATE TABLE`s, counted 2026-11-30, `sql/070` included). The live database also holds `us_gaz`,
 `us_lex` and `us_rules`, which the `address_standardizer_data_us` extension creates (`sql/024`); they are not ours.
 Grouped by which half of the system they belong to.
 
@@ -739,10 +739,53 @@ are seeded by `sql/dev_permission_seed.sql`, dev only.
 Staging for an uploaded permission list, the same shape as `dnc_import_batches` / `dnc_import_rows`
 (`sql/066`): one batch per upload (`token`, `filename`, `basis`, `as_of`, `note` — at most 200 characters —
 `uploaded_by`, `uploaded_at`, `row_count`, `committed_at` — `NULL` until confirmed), one row per parsed line
-(`line_no`, `email_raw`, `name`, `rejected` — `NULL` when clean, the reason otherwise). The preview reads from
+(`line_no`, `part_no`, `email_raw`, `name`, `rejected` — `NULL` when clean, the reason otherwise; `part_no`, added by
+`sql/070` and in the primary key, numbers the addresses of a cell that held several, item 316). The preview reads from
 here and the commit promotes from here, so what is added is what was reviewed. A Constant Contact export gives
 permission only for its `Active` rows. Uncommitted batches older than a day are swept by the next upload.
 `hail_app` has `SELECT, INSERT, UPDATE, DELETE` on the batches and `SELECT, INSERT, DELETE` on the rows.
+
+### `contacts` and `contacts_current`
+
+Added `sql/070_contacts.sql`, 2026-11-30 (item 83; decision log 2026-11-30). RBI's in-house contact database, kept as
+RBI typed it, so a person can be looked up and a category reached by hand later. **Not a send rule:** whether an address
+may be emailed is still `send_permission` and `dnc_list` only. Admin-only to read (the admin page's Contacts tab).
+
+| Field | Purpose |
+|---|---|
+| `contact_id` | `BIGINT GENERATED ALWAYS AS IDENTITY` PK |
+| `batch_id` | FK → `contact_import_batches`, no cascade, so an added upload can never be deleted from under its rows |
+| `line_no`, `part_no`, `part_count` | The file line, and which of its addresses this row is (`CHECK part_no BETWEEN 1 AND part_count`) |
+| `source_id` | RBI's `Id`. `NOT NULL`, and a `CHECK` that it is not blank (a `CHECK` alone passes on NULL, item 259) |
+| `file_as_name`, `full_name`, `first_name`, `last_name`, `organization` | As exported |
+| `contact_type` | RBI's `Type` as typed (Customer, Real Estate Agent, Owner, ...). Unreliable for agents (item 83) |
+| `email_raw` | The address; `NULL` when the record has none usable, including RBI's own domain standing in for none |
+| `email_norm` | Generated, `lower(trim(email_raw))` |
+| `account_mgr`, `priority_account`, `notes` | As exported; `priority_account` is a boolean |
+| `added_at` | When the upload was added |
+
+One row per record **and address** per upload: a record whose cell held two addresses has two rows. `UNIQUE
+(batch_id, line_no, part_no)`. **Append-only** by trigger (`trg_contacts_guard`, `restrict_violation` on UPDATE or
+DELETE), and `hail_app` has only `SELECT, INSERT`. Indexed on `source_id`, `email_norm`, `contact_type`, `batch_id`.
+
+**`contacts_current`** (view) is what to read: for each `source_id`, every row from the newest added upload holding
+it (`rank()`, not `row_number()`, so all of a record's addresses are current). Monthly uploads carry only new records,
+picked by date in the in-house system; an `Id` that arrives again (overlapping dates) takes its newer upload, and an
+old record's earlier rows stay in `contacts` as history.
+
+### `contact_import_batches` / `contact_import_rows`
+
+Staging for a contact upload (`sql/070`), the same pattern as the permission staging. One upload makes **two linked
+batches**: a contact batch and an ordinary `service_client` permission batch (`contact_import_batches.permission_batch_id`,
+`UNIQUE`, FK → `permission_import_batches` `ON DELETE CASCADE`), so the permission sweep and discard clear both, and
+Add commits both in one transaction (`contactimport.commit_batch`, which marks the batch first so a second click adds
+nothing). The batch has `token`, `filename`, `as_of`, `note` (at most 200 characters), `uploaded_by`, `uploaded_at`,
+`committed_at`, `row_count`. The rows hold every source column plus `line_no`, `part_no`, `part_count`, `rejected`
+(why the address does not go on the permission list: no Id, no email address, RBI's own address, not an email address,
+already earlier in this file) and `flagged` (a warning typed into a name or the notes, shown on the preview, never
+acted on). A line with no `Id` is staged with `source_id` NULL and never added. Rows are written with `COPY` (a full
+export is about 61,000). `hail_app` has `SELECT, INSERT, UPDATE, DELETE` on the batches and `SELECT, INSERT, DELETE`
+on the rows.
 
 ---
 

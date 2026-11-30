@@ -473,6 +473,62 @@
   </div>
 </section>
 
+<section id="contacts" class="tab-panel" data-tab-title="Contacts">
+  <h2>Contacts</h2>
+  {# Item 83:  RBI's in-house contact database.  One upload keeps every record with its Type, and adds each
+     usable address to the permission list as a service client.  Type is kept for reaching out by hand; it is
+     not a send rule. #}
+  <p class="tab-intro">RBI's own contact database, kept as RBI typed it: each record's type, account manager,
+    priority and notes. Uploading an export also gives each of its addresses permission to be emailed as a service
+    client. The do-not-contact list still comes first, and records are only ever added, never changed.</p>
+  <div class="tab-grid">
+  <div class="card">
+  <h3>Held now</h3>
+  {% if contact_last %}
+  <p class="note">Last upload: <strong>{{ contact_last.filename }}</strong>, exported
+    {{ contact_last.as_of.isoformat() }}, added {{ ts(contact_last.committed_at) }} by {{ contact_last.user_name }}
+    ({{ '{:,}'.format(contact_last.row_count) }} rows){% if contact_last.note %}. Note: {{ contact_last.note }}{% endif %}.</p>
+  {% else %}
+  <p class="note warning"><strong>No contacts are held yet.</strong> Upload an export from the in-house database.</p>
+  {% endif %}
+  {% if contact_counts %}
+  <table>
+    <thead><tr><th>Type</th><th class="num">Records</th><th class="num">Addresses</th></tr></thead>
+    <tbody>
+    {% for t in contact_counts %}
+    <tr><td>{{ t.contact_type }}</td><td class="num">{{ '{:,}'.format(t.records) }}</td>
+        <td class="num">{{ '{:,}'.format(t.addresses) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  </div>
+  <div class="card">
+  <h3>Upload an export</h3>
+  <form method="post" action="{{ url_for('admin.contacts_upload') }}" enctype="multipart/form-data" class="admin-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>CSV file
+      <input type="file" name="file" accept=".csv,text/csv" required></label>
+    <small>The in-house export, with columns headed <code>Id</code>, <code>Email</code> and <code>Type</code>.
+      For a monthly upload, export only the records created since the last one.</small>
+    <label>The export was made on
+      <input type="date" name="as_of" value="{{ permission_today.isoformat() }}" required></label>
+    <label>Note (optional)
+      <input type="text" name="note" maxlength="200" placeholder="For example: new records, November"></label>
+    <button type="submit">Upload and preview</button>
+  </form>
+  </div>
+  <div class="card">
+  <h3>Look someone up</h3>
+  <form method="get" action="{{ url_for('admin.contacts_search') }}" class="admin-form">
+    <label>Address, name or company
+      <input type="search" name="q" minlength="{{ contact_search_min }}" required autocomplete="off"></label>
+    <button type="submit">Search</button>
+  </form>
+  </div>
+  </div>
+</section>
+
 <section id="history" class="tab-panel" data-tab-title="History">
   <h2>Settings history</h2>
   <p class="tab-intro">Every change to the settings, newest first. Each row is the full set of values after

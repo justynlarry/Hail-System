@@ -12,12 +12,12 @@ import io
 import re
 import secrets
 
+from hailsys.queries.emailaddr import ADDRESS, split_addresses
+
 BASES = {"service_client": "RBI service clients (the in-house database)",
          "cc_subscriber": "Constant Contact subscribers"}
 MAX_NOTE = 200
 
-# The same test as the send page's address list and the DNC import.
-_ADDRESS = re.compile(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+")
 
 # Client File's headings are unknown, so the email column is found by its heading
 # ignoring case and extra spaces.
@@ -51,24 +51,25 @@ def parse_upload(raw_bytes):
 
     rows, seen = [], set()
     for line_no, row in enumerate(reader, start=2):
-        email = (row.get(email_col) or "").strip()
         name = " ".join(p.strip() for p in (row.get(c) for c in name_cols) if p and p.strip())
         status = (row.get(status_col) or "").strip() if status_col else ""
 
-        rejected = None
-        if not email:
-            rejected = "no email address"
-        elif not _ADDRESS.fullmatch(email):
-            rejected = "not an email address"
-        elif status_col and status.lower() != "active":
-            rejected = f"status is {status or '(blank)'}, not Active"
-        elif email.lower() in seen:
-            rejected = "already earlier in this file"
-        if rejected is None:
-            seen.add(email.lower())
+        # A cell holding several addresses is one row each (item 316);  [None] keeps a blank cell's row.
+        for part_no, email in enumerate(split_addresses(row.get(email_col)) or [None], start=1):
+            rejected = None
+            if not email:
+                rejected = "no email address"
+            elif not ADDRESS.fullmatch(email):
+                rejected = "not an email address"
+            elif status_col and status.lower() != "active":
+                rejected = f"status is {status or '(blank)'}, not Active"
+            elif email.lower() in seen:
+                rejected = "already earlier in this file"
+            if rejected is None:
+                seen.add(email.lower())
 
-        rows.append({"line_no": line_no, "email_raw": email or None, "name": name or None,
-                     "rejected": rejected})
+            rows.append({"line_no": line_no, "part_no": part_no, "email_raw": email, "name": name or None,
+                         "rejected": rejected})
     return rows, None
 
 _SWEEP_SQL = """
@@ -84,8 +85,8 @@ RETURNING batch_id
 """
 
 _INSERT_ROW_SQL = """
-INSERT INTO permission_import_rows (batch_id, line_no, email_raw, name, rejected)
-VALUES (%(batch_id)s, %(line_no)s, %(email_raw)s, %(name)s, %(rejected)s)
+INSERT INTO permission_import_rows (batch_id, line_no, part_no, email_raw, name, rejected)
+VALUES (%(batch_id)s, %(line_no)s, %(part_no)s, %(email_raw)s, %(name)s, %(rejected)s)
 """
 
 

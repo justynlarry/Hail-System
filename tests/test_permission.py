@@ -66,6 +66,18 @@ class ParseUploadTest(unittest.TestCase):
         self.assertEqual([r["rejected"] for r in rows],
                          [None, "status is Unsubscribed, not Active", "status is (blank), not Active"])
 
+    def test_a_cell_of_several_addresses_is_one_row_each(self):
+        # Item 316:  the whole cell used to be rejected.
+        rows, _ = permission.parse_upload(csv_bytes('"a@example.test; b@example.test",Pat', "c@example.test,",
+                                                    header="Email,Name\n"))
+        self.assertEqual([(r["line_no"], r["part_no"], r["email_raw"], r["name"], r["rejected"]) for r in rows],
+                         [(2, 1, "a@example.test", "Pat", None), (2, 2, "b@example.test", "Pat", None),
+                          (3, 1, "c@example.test", None, None)])
+
+    def test_a_run_together_cell_is_still_rejected_whole(self):
+        rows, _ = permission.parse_upload(csv_bytes("a@example.comb@example.com"))
+        self.assertEqual([(r["part_no"], r["rejected"]) for r in rows], [(1, "not an email address")])
+
     def test_a_name_is_taken_from_first_and_last_name(self):
         rows, _ = permission.parse_upload(csv_bytes("a@example.test,Pat,Jones",
                                                     header="Email,First name,Last name\n"))
@@ -155,6 +167,11 @@ class StageCommitRemoveTest(unittest.TestCase):
         after = permission.counts(self.conn)
         self.assertEqual((after["service_client"] - before["service_client"],
                           after["cc_subscriber"] - before["cc_subscriber"]), (2, 0))
+
+    def test_a_cell_of_two_addresses_stages_and_commits_both(self):
+        batch = self.stage(f'"{self.addr("a")}; {self.addr("b")}"')
+        self.assertEqual(self.commit(batch), 2)
+        self.assertEqual((self.active("a"), self.active("b")), ({"service_client"}, {"service_client"}))
 
     def test_a_discarded_batch_is_gone(self):
         batch = self.stage(self.addr("a"))

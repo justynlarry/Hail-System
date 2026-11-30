@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Contacts search{% endblock %}
+{% block heading %}Contacts{% endblock %}
+
+{# Item 83:  look up RBI's contacts, read only.  Permission and do-not-contact are each address's state now,
+   the same tests the send list makes. #}
+{% block content %}
+<div class="page">
+<p><a href="{{ url_for('admin.index') }}#contacts">Back to the Contacts tab</a></p>
+<form method="get" action="{{ url_for('admin.contacts_search') }}" class="admin-form">
+    <label>Address, name or company
+      <input type="search" name="q" value="{{ q }}" minlength="{{ search_min }}" required autocomplete="off"></label>
+    <button type="submit">Search</button>
+</form>
+
+{% if error %}
+<p class="note warning">{{ error }}</p>
+{% elif q and not rows %}
+<p class="note">No contact matches “{{ q }}”.</p>
+{% elif rows %}
+<p class="note">{{ rows | length }} address{{ '' if rows | length == 1 else 'es' }}{% if more %}: the first {{ limit }}.
+    Type more to narrow it{% endif %}. A record with several addresses has a row for each.</p>
+<div class="table-scroll">
+<table>
+    <thead><tr><th>Id</th><th>Name</th><th>Company</th><th>Type</th><th>Email</th><th>Account manager</th>
+               <th>Priority</th><th>Notes</th><th>Permission</th><th>Do-not-contact</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+        <td>{{ r.source_id }}{% if r.part_count > 1 %} ({{ r.part_no }} of {{ r.part_count }}){% endif %}</td>
+        <td>{{ r.name or '' }}</td>
+        <td>{{ r.organization or '' }}</td>
+        <td>{{ r.contact_type or '' }}</td>
+        <td>{{ r.email_raw or '—' }}</td>
+        <td>{{ r.account_mgr or '' }}</td>
+        <td>{{ 'Yes' if r.priority_account else '' }}</td>
+        <td>{{ r.notes or '' }}</td>
+        <td>{% if not r.email_raw %}—{% elif r.permitted %}Yes{% else %}No{% endif %}</td>
+        <td>{% if not r.email_raw %}—{% elif r.on_dnc %}<strong>Yes</strong>{% else %}No{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endif %}
+</div>
+{% endblock %}

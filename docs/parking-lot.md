@@ -804,7 +804,8 @@ needs a transactional sending path.
 
 ## 83. In-house realtor and contacts database
 
-**Status:** open
+**Status:** open — the contacts table waived in 2026-11-30 (decision log), built and loaded on `hail-dev` 2026-11-30;
+not on `rbi-hail01` (it comes in a release, then the load). Was: open; then planned, not built.
 
 A searchable store of known realtors, beyond what `realtors` holds from
 RentCast pulls, with a different email template for agents RBI already
@@ -835,6 +836,99 @@ gets built.
 **Checked 2026-10-29 (parking-lot sweep follow-up).** Still waiting on RBI's updated list; no date. Items 126,
 138 and 189 wait on the import. The "different template for known agents" half is overtaken by the warm-pool
 audience (decision log 2026-10-07): every recipient is warm-pool.
+
+**Received 2026-11-30: RBI's full contact database** (`reference/Full_RBI_DB_11_30_2026csv.csv`, gitignored; the doubled
+"csv" is in the file's name). It is the whole contact export, not the 4,187-contact realtor file above: 59,520 rows,
+columns `Id, File As Name, Full Name, First Name, Last Name, First Name 2, Last Name 2 (both always empty), Organization,
+Type, Email, Account Mgr, Priority Account, Notes`; no dates and no addresses. `Type` is Customer 48,332, Real Estate
+Agent 6,077, Owner 2,191, Homeowner 1,662, Broker/Owner 423, and about 800 others (Insurance Agent 294, Lender, Contractor,
+Company...). 42,096 rows have an email; 38,930 distinct addresses once lowercased and the two-address cells split (item
+316). Against `hail-dev` on 2026-11-30: 329 are active in `dnc_list`; 1,697 of the 9,213 RentCast listing-agent emails
+(18.4%) are in it, 1,644 not suppressed. **`Type` is unreliable for agents:** 796 of those 1,697 appear as `Customer`, and
+476 carry no agent-type label on any row, so the developer's plan is to dedup on email alone and ignore `Type` (the
+Permission list upload already does). Noise: 282 rows use one of 11 `@roofbrokersinc.com` addresses as a stand-in, and
+122 rows share one `coloradocertifiedroofing.com` address. Open for the developer: whether every `Type` (insurance agents,
+lenders, contractors, companies) meets the "asked RBI for service" basis. The upload keeps only address and name, so
+`Account Mgr`, `Priority Account` and `Notes` are not carried. A quote export (`reference/Full_Quote_Export_11_30_2026.csv`)
+arrived the same day with a header and no rows; it needs re-running.
+
+**Build plan, 2026-11-30 (waived in, decision log 2026-11-30).** Not built; the developer keys the code, slice by slice,
+and Claude reads each back. One upload creates two linked staging batches, a contacts batch and an ordinary
+`service_client` batch in the existing permission tables; the preview shows both and Add commits both in one
+transaction. `send_permission` and the gate are unchanged. `Type` is not a send rule.
+
+1. **`sql/070_contacts.sql`.** `contact_import_batches` (as `permission_import_batches`, plus `permission_batch_id`);
+   `contact_import_rows` (every source column, `line_no`, `part_no`/`part_count` for a split cell, `rejected`,
+   `flagged`); `contacts`, one row per record and address (`source_id` = RBI's `Id`, the names, `organization`,
+   `contact_type`, `email_raw`, generated `email_norm`, `part_no`/`part_count`, `account_mgr`, `priority_account`,
+   `notes`), append-only by trigger; the view `contacts_current` (for each `source_id`, its rows from the newest
+   committed batch holding it). Also `permission_import_rows` gains `part_no`, in its primary key, so one file line can
+   stage several addresses (needed by item 316's fix too).
+2. **The parser** (`hailsys/queries/contactimport.py`). Requires the headings `Id`, `Email`, `Type`; ignores an `Email
+   Part` column. A shared splitter (one row per address when a cell is nothing but whole addresses, on `;`, `,`, `&`,
+   spaces), which the Permission list upload also takes up (item 316). For the permission list it rejects: blank, not
+   an address, earlier in the file, and **RBI's own domain**, a fixed rule in code (developer, 2026-11-30: "pointless
+   for it to be in there"), which also stores the record with no address. **Flags** for review, no action, records whose
+   name, organization or notes hold "DO NOT", "NO MORE BIDS" and the like. Stages with `COPY`.
+3. **Stage, preview, commit, discard.** Preview: records and addresses, how many `Id`s are new and how many are already
+   held; the permission summary as now (to add, already listed, on DNC); rejects; flagged. Commit adds contacts and
+   calls `permission.commit_batch` in one transaction. Discard deletes both batches.
+4. **Admin "Contacts" tab** (admin-only): upload (file, export date, note), the last upload, counts by type, search by
+   address or name showing type, account manager, priority, notes, and permission and DNC state. The Permission list tab
+   stays for the Constant Contact subscriber export and removing one address.
+5. **Tests** (`tests/test_contacts.py`): splitter cases, refused headings, the RBI domain, duplicates, commit both or
+   neither, discard, `contacts_current` with a new-records-only upload, the append-only trigger, non-admin 403; the
+   existing permission tests still pass.
+6. **Docs:** `database-schema.md`, `deploy.md` §7, a line in `CLAUDE.md`.
+7. **Load on `hail-dev`:** the split file; the preview should show 38,958 addresses accepted (the 2026-11-30 dry run).
+
+**Progress.** Slice 1 (`sql/070_contacts.sql`) keyed and applied on `hail-dev` 2026-11-30 (`recorded 70, pending 0`);
+checked in a rolled-back transaction: `contacts_current` takes every address of the newest batch, the guard refuses an
+update, the blank-`Id` and part-range checks refuse, deleting a permission batch cascades an uncommitted contact batch and
+is refused for a committed one; `tests.test_permission` 26 OK. Not on `rbi-hail01` (it comes in a release).
+Slice 2 (the parser: `hailsys/queries/emailaddr.py`, `contactimport.parse_upload`) keyed by the developer 2026-11-30.
+Slice 3 (stage, preview, commit, discard in `contactimport.py`; `permission.py` on the shared splitter) keyed by Claude
+at the developer's request the same day. Tests by Claude: `tests/test_contacts.py` (51) and 3 more in
+`tests/test_permission.py`; full suite 2,922 OK, 390 skipped. The parser on the cleaned file: 38,964 addresses accepted
+(6 more than the morning's dry run: a trailing `;` is now dropped), 11 records flagged.
+Slice 4 (the admin page's Contacts tab: upload, preview, Add, Discard, counts by type, the last upload, a search by
+address, name or company showing permission and DNC state; `hailsys/web/admin.py`, `contacts_preview.html`,
+`contacts_search.html`) keyed by Claude at the developer's request 2026-11-30; 16 more tests in `tests/test_contacts.py`
+(non-admins get 403 on every route); full suite 2,938 OK, 390 skipped. One change from the plan: the preview counts the
+rejections by reason and lists up to 100 of those other than "no email address" (17,424 in the full export would fill
+the list). **Loaded on `hail-dev` 2026-11-30** by the developer, through the tab, the preview as predicted: one batch;
+61,038 contact rows, 59,244 records, 43,614 rows with an address; 38,963 addresses added to `send_permission` as
+`service_client` (the 38,964th was already there from `sql/dev_permission_seed.sql`, file line 27,424), so 38,977
+service clients in all; 489 contact addresses are on `dnc_list` (kept, never emailed). Slice 5 (docs) the same day.
+
+**Answers (developer, 2026-11-30):** monthly uploads hold **only new records**, picked by date in the in-house system,
+so an `Id` sent twice (the date windows overlap) takes its newest batch. A change to an old record (a new address, a new
+type) does not arrive by a creation-date filter; if it matters, a full export now and then refreshes everything.
+Records are never deleted in the in-house system, so a missing record needs no handling.
+
+**Where things are, 2026-11-30:** the cleaned export is `reference/Full_RBI_DB_11_30_2026_split.csv` on `hail-dev`
+only (gitignored; how it was cleaned is in item 316). Nothing is loaded on either machine: `hail-dev`'s `send_permission`
+holds only the 14 rehearsal realtors. The load goes to `hail-dev` first; `rbi-hail01` follows once the developer has
+checked it (`docs/deploy.md` §7), and needs the file copied over as the DNC file was, then deleted.
+
+**Decided 2026-11-30 (developer):** `Notes` is stored. The two "no longer work with" contacts go on `dnc_list`: Id
+1441151 and Id 1483791 (their addresses), added by hand on the admin page's DNC
+form on both `hail-dev` and `rbi-hail01` (production's list was copied once, 2026-11-05, and does not follow `hail-dev`).
+**On `hail-dev` 2026-11-30** (typed on the admin page, recorded as source `legacy_import`, "An old list"; active 770);
+and on `rbi-hail01` the same day (same source; active 770, checked over SSH). Both machines match. Their warnings are also typed into the name fields, and 5 more records carry one there
+("DO NOT USE", "NO MORE BIDS"): Ids 1451039/1451040, 1420866, 1462577, 1445806 with an address, 1447311 and 1431654
+without. Whether "DO NOT USE" means "do not contact" or "dead record" is the developer's call; open.
+**Resolved 2026-11-30 (developer):** the 4 with an address go on `dnc_list`: the addresses of Ids 1451039/1451040 (one address),
+1420866, 1462577 and 1445806, typed
+on the admin page on both machines (source `legacy_import`); checked: 774 active on `hail-dev` and on `rbi-hail01`, the
+same six added today on each. 1447311 and 1431654 have no address, so need nothing.
+
+**Background (2026-11-30):**
+- **`Notes`** (232 records). Mostly office working notes (who referred the client, "LM", "call or
+  mail results", "Golf buddy", a spouse's name, initials and a date). Three kinds bear on email: 10 say the email on the
+  record is someone else's (the agent, the property manager, a son for an estate), which fits the developer's reading
+  that agents were entered as customers; 2 record that RBI should no longer work with the person (one said they would
+  never use the company again), which is a judgment the permission list cannot see; 2 restrict which address reports go to.
 
 ## 84. Historical hail aggregation — which areas were hit hardest over n years
 
@@ -8723,3 +8817,65 @@ and §5 gave RESCON's start as 2015 where the research found 2012-07-11. Fixed b
 summary and a rewritten Denver section to §5.
 
 **Related:** items 70, 73, 81.
+
+## 316. The permission upload rejects a cell holding more than one address
+
+**Status:** open — the permission upload half fixed 2026-11-30 on `hail-dev` (committed with item 83; `permission.py` uses the shared
+splitter in `hailsys/queries/emailaddr.py`, `permission_import_rows.part_no` from `sql/070`); the DNC file upload half is
+still open. Found 2026-11-30, reading RBI's full contact export (item 83)
+
+In `reference/Full_RBI_DB_11_30_2026csv.csv`, 1,550 `Email` cells hold two to four addresses separated by `;`, `,` or
+`&` (`a@x.com; b@y.com`; 1,394 with two, 151 with three, 5 with four). `permission.py:parse_upload` tests the whole cell with `_ADDRESS.fullmatch` and rejects it as "not an email
+address", so about 2,195 addresses that appear nowhere else in the file are lost. A dry run of the parser's logic over the
+file: 36,736 accepted, 3,621 earlier in the file, 17,424 no email, 1,739 not an email address (49 of those hold no
+address at all). The DNC file upload (`dncimport.py:parse_upload`) has the opposite failure: it checks only for an `@`,
+so a two-address cell would be accepted as one string and suppress neither address. It expects a Constant Contact export,
+which has one address per row, so that is not known to have happened; the typed DNC form already splits on `[\s,;]+`.
+
+The work-around for this file is to split the cells into one row per address before uploading (developer, 2026-11-30).
+Done the same day, as a one-off outside the repo: `reference/Full_RBI_DB_11_30_2026_split.csv` (gitignored; the original
+is untouched) has 61,229 rows, one per address for 1,548 cells, every other column copied, and a new last column `Email
+Part` ("1 of 2"). Two cells were left whole because they also held a run-together or truncated address. 21 cells in
+`Name <a@x.com>` form were reduced to the address (developer, 2026-11-30). The parser's dry run on the result: 38,815
+accepted, 4,820 earlier in the file, 17,424 no email, 170 not an email address. The 98 of those holding two or more `@`
+(mostly two addresses run together, `a@x.comb@y.com`; also doubled `@`, `:` separators) are copied, with their line in
+the split file, to `reference/Full_RBI_DB_11_30_2026_runtogether.csv` (gitignored) for the developer to fix by hand. The
+other 72 (single-word entries, trailing `;`, typos) are left as they are. **83 of the 98 were two or more addresses joined
+straight after the TLD** (the developer's reading, 2026-11-30; `.com` 53, `.net` 24, `.org` 4, `.us` 2); they were split
+at the TLD, each piece checked as a whole address, into one row per address. The split file is now 61,313 rows; dry run
+38,958 accepted, 4,844 earlier in the file, 17,424 no email, 87 not an email address. The 15 that did not fit (a second
+`@` with no domain, `@@`, a comma for a dot, a missing or truncated TLD, a space in the domain) are in
+`reference/Full_RBI_DB_11_30_2026_remainder.csv` with their new line numbers; `_runtogether.csv`'s line numbers are stale.
+The developer corrected the remainder file by hand; 6 of its rows came back as whole addresses and were merged into the
+split file (11 rows). 3 still held a broken address and 6 were removed from the remainder file, so those 9 stay as they
+were. The split file is now 61,318 rows (all 59,520 original `Id`s present); dry run 38,966 accepted, 4,847 earlier in
+the file, 17,424 no email, 81 not an email address. Then, by the developer's instruction: two of the 3 fixed (a comma for
+a dot, a space removed from a domain) and split; the third (no TLD) left for the upload to reject; and the 282 rows whose
+address is RBI's own (`@roofbrokersinc.com`, or the bare domain), which stand in for "no email given", removed. Final
+file 61,038 rows (59,244 `Id`s); dry run 38,958 accepted, 4,579 earlier in the file, 17,424 no email, 77 not an email
+address. The review and remainder files were deleted. Next step (developer): upload to `hail-dev` first.
+
+**When:** before the service-client list is uploaded to `rbi-hail01` (`docs/deploy.md` §7), if the file uploaded still
+has two-address cells; and before any DNC upload from a source other than Constant Contact.
+
+**Related:** items 83, 189.
+
+## 317. `hail-dev` can now email real agents: the contact load put them on its permission list
+
+**Status:** open (found 2026-11-30, checking item 83's load)
+
+Until 2026-11-30, `hail-dev`'s permission list held only the rehearsal realtors (`sql/dev_permission_seed.sql`), so
+the eligibility gate (item 189) limited any send there to the developer's test addresses. Loading RBI's contact export
+on `hail-dev` (item 83) added 38,963 real `service_client` addresses. Checked 2026-11-30: 1,657 `realtors` rows on
+`hail-dev` now have active permission and no active `dnc_list` row, and `oauth_tokens` holds 10 rows (newest
+2026-11-03), so the Constant Contact send path is still connected. A send, a resume or a drip follow-up on `hail-dev`
+could now reach a real agent. It still takes an admin's click; nothing sends on its own. CLAUDE.md's "never used to send
+to a real recipient" relied on the dev seed being the whole list.
+
+Options: disconnect Constant Contact on `hail-dev` (and reconnect only for a rehearsal); a dev-only check that refuses
+any recipient outside the rehearsal seed; or remove the contact permissions on `hail-dev` once the load has been checked
+(a removal is a mark, so the rows stay).
+
+**When:** before the next send, resume, campaign or rehearsal on `hail-dev`.
+
+**Related:** items 83, 189.
