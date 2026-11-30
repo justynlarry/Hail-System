@@ -200,6 +200,8 @@ class DatabaseGuardTest(unittest.TestCase):
             self.skipTest("the database has no realtor, template or sync run to build on")
         self.found = found
         self.email = f"guard-{uuid.uuid4().hex[:8]}@example.test"
+        from tests.permission_fixtures import sandbox_off
+        sandbox_off(self.conn)          # the sandbox's own trigger is tested in test_send_sandbox
 
     def insert(self):
         self.conn.execute(

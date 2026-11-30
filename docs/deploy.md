@@ -31,7 +31,7 @@ Update this table as the build moves. Item numbers are in `docs/parking-lot.md`.
 | 4. Secrets | `.env` filled in, except the Constant Contact values (placeholders until item 183) and the domain (96) |
 | 5. Build and start | Built and started 2026-11-05; `status.sh images` all OK |
 | 6. The database | `migrate.sh --apply` from empty, 2026-11-05: `recorded 67, pending 0` (item 305) |
-| 7. Data | First admin, reference and coverage loaded; suppressions copied 2026-11-05, 768 active and 1 removed, the same as `hail-dev` (item 285); backfills done 2026-11-06, every count the same as `hail-dev` (IEM, radar, radar zones, warnings, CoCoRaHS, likelihood); the eight timers enabled, the four nightly ones ran 2026-11-06. settings checked 2026-11-06, all as wanted (item 308). **Open:** the other users, the permission list (item 189; with the contacts table from RBI's contact export, item 83: loaded and checked on `hail-dev` 2026-11-30, 59,244 records and 38,963 addresses; production needs `sql/070` from a release, then the upload). The city boundaries are not loaded, by decision (item 190; decision log 2026-11-13, addendum 2026-11-17) |
+| 7. Data | First admin, reference and coverage loaded; suppressions copied 2026-11-05, 768 active and 1 removed, the same as `hail-dev` (item 285); backfills done 2026-11-06, every count the same as `hail-dev` (IEM, radar, radar zones, warnings, CoCoRaHS, likelihood); the eight timers enabled, the four nightly ones ran 2026-11-06. settings checked 2026-11-06, all as wanted (item 308). **Open:** the other users, the permission list (item 189; with the contacts table from RBI's contact export, item 83: loaded and checked on `hail-dev` 2026-11-30, 59,244 records and 38,963 addresses; production needs `sql/070` to `072` from one release, then the upload; `072` turns the send sandbox on, item 317). The city boundaries are not loaded, by decision (item 190; decision log 2026-11-13, addendum 2026-11-17) |
 | 8. Access | `tailscale serve` for the developer, signed in 2026-11-05. The staff Cloudflare tunnel not set up (waits on the domain, 96) |
 | 9. Constant Contact | Not started (item 183) |
 | 10. Checks | `status.sh`: every nightly job OK 2026-11-06; `status.sh images` OK. Backup and restore test passed 2026-11-06, backups scheduled. Role sign-ins checked 2026-11-06 (item 309). **Done** |
@@ -192,8 +192,8 @@ Detail: `docs/server-setup.md`, "Data on a new server" (decided 2026-11-02). In 
       `sql/dev_permission_seed.sql` here: it is for `hail-dev`'s rehearsal realtors only.
       **RBI's contact export (item 83, decision log 2026-11-30):** the service-client list is RBI's full contact
       database, uploaded on the admin page's **Contacts** tab (not the Permission list tab), which fills both the
-      permission list (as "RBI service clients") and the contacts table. Needs `sql/070` and `sql/071` (item 316's
-      DNC half), both in the same release: `docker compose run --rm -T loader bash scripts/migrate.sh`, read what is
+      permission list (as "RBI service clients") and the contacts table. Needs `sql/070`, `sql/071` (item 316's
+      DNC half) and `sql/072` (the send sandbox, item 317), all in the same release: `docker compose run --rm -T loader bash scripts/migrate.sh`, read what is
       pending, then `--apply`. Loaded on `hail-dev` 2026-11-30: 59,244 records, 38,963 addresses added (one more
       was already there from the dev seed), 11 records flagged. The cleaned file is
       `reference/Full_RBI_DB_11_30_2026_split.csv` on `hail-dev` only: copy it here over Tailscale, upload it dated
@@ -250,6 +250,9 @@ Every one of these, not most:
 - [ ] Item 189: the eligibility gate, built 2026-11-04; the final permission lists loaded here (§7).
 - [ ] Item 96: the sending domain decided and set up.
 - [ ] Item 135: the copy for this send, supplied by marketing (each send, not a one-time sign-off; developer, 2026-11-04).
+- [ ] **Last, after every other line here:** item 317, the send sandbox. On the admin page, Email, "Send sandbox": untick
+      it and save. Until then `sent_emails` refuses every recipient not on its list (`sql/072`, on by default), so
+      production can email no one but the listed test addresses. Check the History tab records the change.
 - [x] Item 285: the suppression list copied, counts matched.
 - [x] Items 232, 233: a completed backup and a tested restore (2026-11-06, §10).
 - [x] Item 236: host alerts arrive (2026-11-09).

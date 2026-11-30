@@ -22,6 +22,7 @@
    on-screen preview drops the raw tag so it does not show as text.  The email itself keeps it. #}
 {% block content %}
 <div class="page send-page">
+{% include "_sandbox_notice.html" %}
 
 {% if busy %}
 <p class="note warning">A send is running. <a href="{{ url_for('send.batches') }}">See progress</a>.</p>

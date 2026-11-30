@@ -135,6 +135,8 @@ class Rig:
               side_effect=lambda *a, **k: self.log.append("queue") or self.summary),
             p(dripstep.deliver, "deliver_batch",
               side_effect=lambda *a, **k: self.log.append("deliver") or {"sent": 1}),
+            # The send sandbox (item 317) off:  these tests are about the step's order, not the sandbox.
+            p(dripstep.sandbox, "allowed", return_value=None),
         ]
         (self.fetch_hits, self.fetch_dead, self.to_check, self.build, self.estimate,
          self.lookup, self.queue, self.deliver) = [None] * 8
@@ -142,7 +144,7 @@ class Rig:
         for x in patches:
             test.addCleanup(x.stop)
         (_, self.preflight, self.fetch_hits, self.fetch_dead, self.to_check, self.build,
-         self.estimate, _, self.lookup, self.queue, self.deliver) = started
+         self.estimate, _, self.lookup, self.queue, self.deliver, _) = started
 
     def go(self, **overrides):
         kwargs = dict(user_id=3, campaign_id=5, step_no=1, email_settings={"x": 1},

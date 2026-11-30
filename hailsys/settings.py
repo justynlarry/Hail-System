@@ -6,7 +6,8 @@ SETTINGS_SQL = """
            rentcast_billing_day, rentcast_monthly_quota,
            match_max_age_days, email_cap_days, listing_freshness_days,
            drip_max_followups, drip_max_gap_days,
-           jurisdiction_near_boundary_m
+           jurisdiction_near_boundary_m,
+           send_sandbox, sandbox_addresses
         FROM settings
     WHERE id = 1
 """
@@ -34,4 +35,7 @@ def fetch_settings(conn):
         "drip_max_followups": row["drip_max_followups"],
         "drip_max_gap_days": row["drip_max_gap_days"],
         "jurisdiction_near_boundary_m": row["jurisdiction_near_boundary_m"],
+        # The send sandbox (item 317):  read here so every page can say when it is on.
+        "send_sandbox": row["send_sandbox"],
+        "sandbox_addresses": list(row["sandbox_addresses"]),
     }

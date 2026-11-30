@@ -8877,7 +8877,8 @@ two-address cell reaches `dnc_list` as both addresses. `tests/test_admin_users.p
 
 ## 317. `hail-dev` can now email real agents: the contact load put them on its permission list
 
-**Status:** open (found 2026-11-30, checking item 83's load)
+**Status:** resolved 2026-11-30 on `hail-dev` (the send sandbox, `sql/072`); not on `rbi-hail01` until the release
+with `sql/070` to `072`. Was: open (found 2026-11-30, checking item 83's load)
 
 Until 2026-11-30, `hail-dev`'s permission list held only the rehearsal realtors (`sql/dev_permission_seed.sql`), so
 the eligibility gate (item 189) limited any send there to the developer's test addresses. Loading RBI's contact export
@@ -8892,5 +8893,20 @@ any recipient outside the rehearsal seed; or remove the contact permissions on `
 (a removal is a mark, so the rows stay).
 
 **When:** before the next send, resume, campaign or rehearsal on `hail-dev`.
+
+**Resolved 2026-11-30: the send sandbox** (the developer chose the database rule over disconnecting Constant Contact or
+removing the permissions; keyed by Claude at the developer's request, decision log 2026-11-30). `sql/072` adds
+`settings.send_sandbox` (default on, on both machines) and `settings.sandbox_addresses`, both logged to
+`settings_history`, and the trigger `sent_emails_sandbox` (BEFORE INSERT, beside `sent_emails_require_permission`): while
+the sandbox is on, a row for any address not listed is refused, so a send, a resume's queue and a drip follow-up can
+reach only the listed addresses, and none when the list is empty. Above the rule, the same shape as the permission
+gate: `run_send` and the drip step narrow the address list to the sandbox before Constant Contact is asked about
+anyone (`hailsys/email/sandbox.py`), and `deliver.py` looks again before the calls ("outside the send sandbox at send
+time"). The admin page's Email tab has the switch and the list (at most 50; saving asks first), the History tab a
+Sandbox column, and the send, confirm and campaign pages say when it is on. Test sends from the template editor go to the
+clicking admin and are unaffected. Tests: `tests/test_send_sandbox.py` (18) and 3 in `tests/test_send_deliver.py`; the
+permission fixtures turn the sandbox off inside each rolled-back test; full suite 2,963 OK, 389 skipped. Applied on
+`hail-dev` (`recorded 72, pending 0`): on, no addresses, so it emails no one until the developer adds the test
+addresses. On production, turning it off is the last step before the first real send (`docs/deploy.md` §11).
 
 **Related:** items 83, 189.

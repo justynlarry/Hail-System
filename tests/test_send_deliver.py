@@ -648,6 +648,37 @@ class DeliverTest(unittest.TestCase):
     def synced(self, *, triggered_by):
         return {"run_id": self.run_id}
 
+    # ---- the send sandbox (item 317) ----
+
+    def sandbox(self, *addresses):
+        """Turn the sandbox on with these addresses, inside the test's transaction."""
+        self.conn.execute("SELECT set_config('app.current_emp_id', %s, true)", (str(self.user),))
+        self.conn.execute("UPDATE settings SET send_sandbox = true, sandbox_addresses = %s WHERE id = 1",
+                          (list(addresses),))
+
+    def test_with_the_sandbox_on_a_click_reaches_only_its_addresses(self):
+        self.sandbox(self.emails[0].upper())
+        out = self.run_send(self.synced)
+        self.assertEqual((out["emails"], out["delivery"]["sent"]), (1, 1))
+        self.assertEqual(self.cc.calls.count("find_contact"), 1)    # the other was never looked up
+        sent = self.conn.execute("SELECT recipient_email FROM sent_emails WHERE batch_id = %s::uuid",
+                                 (out["batch_id"],)).fetchall()
+        self.assertEqual([r["recipient_email"] for r in sent], [self.emails[0]])
+
+    def test_with_the_sandbox_on_and_empty_a_click_sends_nothing(self):
+        self.sandbox()
+        out = self.run_send(self.synced)
+        self.assertEqual((out["emails"], out["batch_id"]), (0, None))
+        self.assertEqual(self.cc.calls, [])
+
+    def test_a_sandbox_switched_on_after_queueing_fails_the_email_before_any_call(self):
+        self.queue()
+        self.sandbox(self.emails[1])
+        self.assertEqual(self.deliver(0), "failed")
+        self.assertEqual(self.cc.calls, [])
+        self.assertEqual(self.email(0)["error_detail"], "outside the send sandbox at send time")
+        self.assertEqual(self.statuses(0), {"failed"})
+
     def campaigns_for(self, batch_id):
         return self.conn.execute(
             "SELECT campaign_id, name, created_by FROM drip_campaigns "

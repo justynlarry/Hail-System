@@ -9,7 +9,7 @@ from hailsys.web.auth import MIN_PASSWORD_LENGTH, hash_password, require_role
 from hailsys.tuning import DISPLAY_TZ, denver_day_bounds
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime
-from hailsys.email import emailconfig
+from hailsys.email import emailconfig, sandbox
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -135,7 +135,7 @@ def _render_admin(form=None, status=200, zone_form=None, trial=None, trial_day=N
                    h.rentcast_billing_day, h.rentcast_monthly_quota, h.listing_freshness_days,
                    h.match_max_age_days, h.email_cap_days,
                    h.drip_max_followups, h.drip_max_gap_days, h.session_max_hours,
-                   h.jurisdiction_near_boundary_m,
+                   h.jurisdiction_near_boundary_m, h.send_sandbox, h.sandbox_addresses,
                    h.contact_email, h.schedule_url, h.from_name, h.from_email, h.reply_to
             FROM settings_history h
             JOIN users u ON u.emp_id = h.changed_by
@@ -154,6 +154,7 @@ def _render_admin(form=None, status=200, zone_form=None, trial=None, trial_day=N
         observer_wording = likelihoodadmin.observer_wording_approved(conn)
         suggested_day = likelihoodadmin.suggest_day(conn)
         permission_counts = permission.counts(conn)
+        sandbox_state = sandbox.state(conn)
         contact_counts = contactimport.counts(conn)
         contact_last = contactimport.last_upload(conn)
 
@@ -188,6 +189,8 @@ def _render_admin(form=None, status=200, zone_form=None, trial=None, trial_day=N
         permission_counts=permission_counts,
         permission_today=datetime.now(DISPLAY_TZ).date(),
         contact_counts=contact_counts,
+        sandbox_state=sandbox_state,
+        sandbox_max=sandbox.MAX_ADDRESSES,
         contact_last=contact_last,
         contact_search_min=contactimport.SEARCH_MIN,
         observer_wording=observer_wording,
@@ -478,6 +481,28 @@ def update_email_settings():
             conn, g.user["emp_id"], f.get("contact_email"), f.get("schedule_url"),
             f.get("from_name"), f.get("from_email"), f.get("reply_to")),
         "Email settings updated.")
+
+
+@admin_bp.route("/sandbox", methods=["POST"])
+def update_sandbox():
+    # An unticked checkbox sends nothing, so a missing 'on' means off.  Turning it off is the one
+    # change that opens sending, so the form asks first (data-confirm) and the message says so.
+    on = request.form.get("on") == "1"
+    try:
+        addresses = sandbox.parse_addresses(request.form.get("addresses"))
+    except sandbox.SandboxError as exc:
+        flash(str(exc))
+        return redirect(url_for("admin.index") + "#email")
+    with get_connection() as conn:
+        sandbox.save(conn, g.user["emp_id"], on=on, addresses=addresses)
+    if on:
+        n = len(addresses)
+        flash(f"Send sandbox on: sends reach only {n} address{'' if n == 1 else 'es'}." if n
+              else "Send sandbox on, with no addresses: no send reaches anyone.")
+    else:
+        flash("Send sandbox off: sends reach everyone on the permission list who is not on the "
+              "do-not-contact list.")
+    return redirect(url_for("admin.index") + "#email")
 
 
 @admin_bp.route("/images", methods=["POST"])

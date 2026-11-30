@@ -298,6 +298,25 @@
   </form>
   </div>
 
+  <div class="card" id="sandbox">
+  <h3>Send sandbox</h3>
+  {# Item 317:  while on, the database refuses a send to any address not listed here (sql/072).  Test
+     sends from the template editor go to you and are not affected. #}
+  <p>Now: {% if sandbox_state.on %}<strong>on</strong>: sends reach only the
+    {{ sandbox_state.addresses | length }} address{{ '' if sandbox_state.addresses | length == 1 else 'es' }} below{% if not sandbox_state.addresses %}, so no send reaches anyone{% endif %}.{% else %}<strong>off</strong>: sends reach everyone on the permission list who is not on the do-not-contact list.{% endif %}</p>
+  <form method="post" action="{{ url_for('admin.update_sandbox') }}" class="admin-form"
+        data-confirm="If the sandbox is unticked, sends will reach real recipients. Save?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="choice"><input type="checkbox" name="on" value="1" {% if sandbox_state.on %}checked{% endif %}>
+      Sandbox on: sends reach only these addresses</label>
+    <label>Addresses (at most {{ sandbox_max }})
+      <textarea name="addresses" rows="3" cols="50" autocomplete="off">{{ sandbox_state.addresses | join('\n') }}</textarea></label>
+    <small>Your test addresses, one per line. Keep it on for rehearsals on <code>hail-dev</code>. On the production
+      server, untick it only as the last step before the first real send.</small>
+    <button type="submit">Save sandbox</button>
+  </form>
+  </div>
+
   <div class="card">
   <h3>Email images</h3>
   <p class="note">
@@ -536,7 +555,7 @@
   <div class="table-scroll">
   <table>
     <thead><tr><th>When</th><th>By</th><th>Zip radius</th><th>Match radius</th>
-               <th>Billing day</th><th>Monthly quota</th><th>Freshness (days)</th><th>Storm age</th><th>Email cap</th><th>Follow-ups</th><th>Longest gap</th><th>Sign out after</th><th>Near boundary</th><th>Email values</th></tr></thead>
+               <th>Billing day</th><th>Monthly quota</th><th>Freshness (days)</th><th>Storm age</th><th>Email cap</th><th>Follow-ups</th><th>Longest gap</th><th>Sign out after</th><th>Near boundary</th><th>Sandbox</th><th>Email values</th></tr></thead>
     <tbody>
     {% for h in history %}
       <tr>
@@ -558,13 +577,17 @@
         <td>{{ "%s h"|format(h.session_max_hours) if h.session_max_hours is not none else "—" }}</td>
         {# NULL on rows written before sql/069, which added this column #}
         <td>{{ "%s m"|format(h.jurisdiction_near_boundary_m) if h.jurisdiction_near_boundary_m is not none else "—" }}</td>
+        {# NULL on rows written before sql/072, which added these columns #}
+        {# No else here:  tests/test_admin_drip.py reads a row as far as the loop's own else. #}
+        <td>{% if h.send_sandbox is none %}—{% endif %}{% if h.send_sandbox %}on, {{ h.sandbox_addresses | length }}
+            address{{ '' if h.sandbox_addresses | length == 1 else 'es' }}{% endif %}{% if h.send_sandbox is sameas false %}off{% endif %}</td>
         {# NULL on rows written before sql/042, which added these columns #}
         <td>{% if h.contact_email %}<small>contact {{ h.contact_email }}; schedule
             {{ h.schedule_url }}; from {{ h.from_name }} &lt;{{ h.from_email }}&gt;;
             reply-to {{ h.reply_to }}</small>{% else %}—{% endif %}</td>
       </tr>
     {% else %}
-      <tr><td colspan="14">No changes yet.</td></tr>
+      <tr><td colspan="15">No changes yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>

@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 from hailsys.constantcontact import budget, campaigns, unsubs
 from hailsys.constantcontact.api import ApiError
 from hailsys.db import get_connection
-from hailsys.email import dripstart, render, send, templatestore
+from hailsys.email import dripstart, render, sandbox, send, templatestore
 from hailsys.queries import sendlist
 
 logger = logging.getLogger(__name__)
@@ -99,6 +99,14 @@ def _no_permission(conn, email):
         "SELECT NOT EXISTS (SELECT 1 FROM send_permission "
         " WHERE email_norm = lower(trim(%s)) AND removed_at IS NULL) AS hit",
         (email,)).fetchone()["hit"]
+    conn.commit()
+    return hit
+
+
+def _outside_sandbox(conn, email):
+    """True when the send sandbox is on and the address is not one of its own (item 317).  Checked beside
+    the permission look:  a sandbox switched on after queueing stops the email."""
+    hit = sandbox.outside(conn, email)
     conn.commit()
     return hit
 
@@ -186,6 +194,9 @@ def deliver_email(conn, email_id, *, sender, cc=campaigns):
         if _no_permission(conn, to):
             _fail(conn, email_id, "no recorded permission at send time")
             return "failed"
+        if _outside_sandbox(conn, to):
+            _fail(conn, email_id, "outside the send sandbox at send time")
+            return "failed"
 
         if row["cc_campaign_id"] is None:
             list_id = row["cc_list_id"]
@@ -214,6 +225,9 @@ def deliver_email(conn, email_id, *, sender, cc=campaigns):
                     return "failed"
                 if _no_permission(conn, to):
                     _fail(conn, email_id, "no recorded permission at send time")
+                    return "failed"
+                if _outside_sandbox(conn, to):
+                    _fail(conn, email_id, "outside the send sandbox at send time")
                     return "failed"
                 try:
                     cc.schedule(activity_id)
@@ -312,6 +326,8 @@ def run_send(*, user_id, storm_days, email_settings, sender, allowed_emails,
 
     with get_connection() as conn:
         found = send.build_list(conn, storm_days, now=now, zone=zone, **tuning)
+        # The sandbox (item 317) narrows the list before Constant Contact is asked about anyone.
+        allowed = sandbox.narrow(allowed, sandbox.allowed(conn))
         conn.commit()
     everyone = {r["email"] for r in found["realtors"]}
     candidates = sorted(everyone if allowed is None else everyone & allowed)

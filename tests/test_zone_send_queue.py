@@ -19,7 +19,7 @@ send with a campaign or a cap override before it syncs, and passes the zone to t
 import os
 import unittest
 
-from tests.permission_fixtures import permit
+from tests.permission_fixtures import permit, sandbox_off
 import uuid
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -50,6 +50,8 @@ class ZoneQueueTest(unittest.TestCase):
         if not self.conn.execute("SELECT has_table_privilege('send_log', 'INSERT') AS ok").fetchone()["ok"]:
             self.skipTest("needs a role that can insert send_log rows (hail_admin)")
         self.emp = self.conn.execute("SELECT emp_id FROM users WHERE role = 'system'").fetchone()["emp_id"]
+        # Some tests queue a real storm's agent, whose permission comes from the database, not permit().
+        sandbox_off(self.conn)
         self.set_id = self.conn.execute("SELECT max(set_id) AS s FROM likelihood_parameter_sets").fetchone()["s"]
         self.day = NOW.astimezone(DISPLAY_TZ).date() - timedelta(days=3)
         self.sync = self.conn.execute(

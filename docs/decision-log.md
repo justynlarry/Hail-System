@@ -8277,3 +8277,27 @@ Claude keyed slice 3 (stage, preview, commit, discard; `permission.py` on the sh
 Contacts tab) directly, as for item 313. An exception for item 83 only; the CLAUDE.md rule is unchanged.
 The same day, at the developer's request ("can you please key in the code above"), Claude also keyed item 316's DNC
 half (`sql/071`, `dncimport.py`, its tests); the same exception, for that fix only.
+
+## 2026-11-30 — Item 317: a send sandbox in the database, on by default on both machines
+
+**Decision (developer):** close item 317 (`hail-dev` could email real agents once RBI's contact list was loaded there)
+with a rule in the database, not by disconnecting Constant Contact on `hail-dev` or removing the contact permissions
+there. Keyed by Claude at the developer's request ("let's go with C, you key it in"), the same exception as items 83
+and 316, for this item only.
+
+1. **A switch and a short list in `settings`** (`send_sandbox`, `sandbox_addresses`, `sql/072`), changed on the admin
+   page's Email tab and logged to `settings_history`, as the conventions ask of anything an operator changes.
+2. **The rule holds in the database:** while the switch is on, `sent_emails_sandbox` refuses a recipient not on the
+   list. The engine narrows the list first and `deliver.py` looks again before the calls, but those are conveniences;
+   the trigger is the guarantee.
+3. **On by default on both machines.** On `hail-dev` it keeps rehearsals to the developer's test addresses whatever
+   the permission list holds. On `rbi-hail01` it starts closed, which costs nothing (production cannot send yet), and
+   turning it off becomes the deliberate last step before the first real send (`docs/deploy.md` §11): a pilot gate.
+4. **At most 50 addresses**, a fixed limit in code: it is a list of test addresses, not a recipient list.
+
+**Why:** the permission list was doing two jobs on `hail-dev`, "who may RBI email" and "keep rehearsals to test
+addresses", and the contact load ended the second. A rule that must hold, holds in the database (CLAUDE.md); a
+disconnection depends on someone remembering to undo it after each rehearsal, and removing permissions makes `hail-dev`
+stop matching production.
+**Revisit when:** production's first real send is near (the switch-off step), or a second kind of test recipient is
+needed (a per-machine list would then be its own decision).

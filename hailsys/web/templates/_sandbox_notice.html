@@ -1,0 +1,8 @@
+{# Item 317:  says on every send page when the send sandbox is on, and who it lets through.  g.settings
+   is read for each signed-in request (hailsys/settings.py). #}
+{% if g.settings and g.settings.send_sandbox %}
+<p class="note warning sandbox-notice"><strong>Send sandbox on.</strong>
+  {% if g.settings.sandbox_addresses %}Emails go only to {{ g.settings.sandbox_addresses | join(', ') }}; everyone
+  else on the list is left out.{% else %}It has no addresses, so nothing will be sent.{% endif %}
+  {% if g.user and g.user.role == 'admin' %}<a href="{{ url_for('admin.index') }}#email">Change it</a>{% endif %}</p>
+{% endif %}

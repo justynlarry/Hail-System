@@ -1024,6 +1024,11 @@ production box.
 **No row without permission (item 189).** `sent_emails_require_permission` (BEFORE INSERT, `sql/066`) refuses a
 row whose `recipient_email` has no active `send_permission` row. See `send_permission` above.
 
+**No row outside the send sandbox (item 317).** `sent_emails_sandbox` (BEFORE INSERT, `sql/072`) refuses a row, while
+`settings.send_sandbox` is true, whose `recipient_email` (lowercased and trimmed) is not in
+`settings.sandbox_addresses`; with an empty list it refuses every row. It fires after the permission trigger (triggers
+fire in name order), so an address with neither is reported as lacking permission.
+
 ---
 
 ### Constant Contact: tokens, sync and call logs
@@ -1442,6 +1447,8 @@ invalidation to get wrong across Gunicorn workers.
 | `storm_states` | `TEXT NOT NULL DEFAULT 'CO'`, `CHECK` two-letter upper case codes separated by commas, no spaces — added `sql/050_radar_warnings.sql` (Phase 5b). The states whose NWS warnings the radar layers fetch (`CO,WY` for two). Not yet used by the IEM report ingest (item 238). **No admin-page field yet**, an admin `UPDATE` changes it and the trigger logs it (item 243). `hail_ingest` may read this column and no other |
 | `zone_observer_wording_approved` | `BOOLEAN NOT NULL DEFAULT false` — added `sql/060_zone_sends.sql`. **False until the developer has read the CoCoRaHS usage policy in full and recorded it in the decision log.** While false, `send_log` refuses a zone send whose match rests on a volunteer observer report (basis `observer` or `both`). Set from the admin page's Hail zones section (Phase 5c step 4 piece 4b-2); logged to `settings_history` |
 | `session_max_hours` | `SMALLINT NOT NULL DEFAULT 12`, `CHECK` `settings_session_max_hours_check` `BETWEEN 1 AND 72` — added `sql/067_sign_in_limits.sql` (item 299). How long a sign-in lasts, counted from signing in (the session's `issued_at`). `auth.load_current_user` checks it on every request, so a change applies to sessions already open; a session with no `issued_at` counts as too old. A send already running is not stopped. Admin page, Settings, "Sign out after (hours)"; logged to `settings_history` |
+| `send_sandbox` | `BOOLEAN NOT NULL DEFAULT true` — added `sql/072_send_sandbox.sql` (item 317). While true, `sent_emails` accepts only recipients in `sandbox_addresses` (trigger `sent_emails_sandbox`). On by default on both machines; turned off on production as the last step before the first real send. Admin page, Email, "Send sandbox"; logged to `settings_history` |
+| `sandbox_addresses` | `TEXT[] NOT NULL DEFAULT '{}'`, `CHECK` `settings_sandbox_addresses_no_nulls` — added `sql/072`. The addresses a send may reach while the sandbox is on, compared with `lower(trim())`; at most 50, a limit in code (`hailsys/email/sandbox.py`). Logged to `settings_history` |
 | `jurisdiction_near_boundary_m` | `SMALLINT NOT NULL DEFAULT 150`, `CHECK` `settings_jurisdiction_near_boundary_m_check` `BETWEEN 10 AND 1000` — added `sql/069_jurisdiction_checks.sql` (item 190 step 1). Metres. A searched address this close to a city or county line, or inside two cities, is shown on Address Search as near the boundary. 150 is about the Census geocoder's block-level error. Admin page, Settings, "Near a boundary within (metres)"; logged to `settings_history` |
 | `rentcast_monthly_quota` | `INTEGER NOT NULL DEFAULT 1000`, `CHECK` `> 0` — added `023`. Requests included per billing period. **Warn and allow**: the pull estimate warns when a pull would exceed it, and nothing blocks (decision-log 2026-09-23, "RentCast quota…") |
 
@@ -1490,6 +1497,7 @@ freshness settings, snapshotting all seven values that resulted (five before `03
 | `zone_observer_wording_approved` | `BOOLEAN`, nullable — added `sql/060`. **NULL on rows written before `060`**, not backfilled |
 | `session_max_hours` | `SMALLINT`, nullable — added `sql/067`. **NULL on rows written before `067`**, not backfilled |
 | `jurisdiction_near_boundary_m` | `SMALLINT`, nullable — added `sql/069`. **NULL on rows written before `069`**, not backfilled |
+| `send_sandbox`, `sandbox_addresses` | `BOOLEAN`, `TEXT[]`, nullable — added `sql/072`. **NULL on rows written before `072`**, not backfilled |
 | `match_max_age_days`, `email_cap_days` | `SMALLINT`, nullable — added `sql/038`. **NULL on rows written before `038`**, not backfilled, for the same reason |
 | `contact_email`, `schedule_url`, `from_name`, `from_email`, `reply_to` | `TEXT`, nullable — added `sql/042`. **NULL on rows written before `042`**, not backfilled, for the same reason |
 
@@ -1502,7 +1510,7 @@ AFTER UPDATE OF default_zip_radius_miles, default_match_radius_miles,
                 contact_email, schedule_url, from_name, from_email, reply_to,
                 drip_max_followups, drip_max_gap_days, storm_states,
                 zone_observer_wording_approved, session_max_hours,
-                jurisdiction_near_boundary_m
+                jurisdiction_near_boundary_m, send_sandbox, sandbox_addresses
 ON settings
 FOR EACH ROW
 WHEN (OLD.default_zip_radius_miles    IS DISTINCT FROM NEW.default_zip_radius_miles
@@ -1523,13 +1531,15 @@ WHEN (OLD.default_zip_radius_miles    IS DISTINCT FROM NEW.default_zip_radius_mi
    OR OLD.zone_observer_wording_approved
                                       IS DISTINCT FROM NEW.zone_observer_wording_approved
    OR OLD.session_max_hours           IS DISTINCT FROM NEW.session_max_hours
-   OR OLD.jurisdiction_near_boundary_m IS DISTINCT FROM NEW.jurisdiction_near_boundary_m)
+   OR OLD.jurisdiction_near_boundary_m IS DISTINCT FROM NEW.jurisdiction_near_boundary_m
+   OR OLD.send_sandbox                IS DISTINCT FROM NEW.send_sandbox
+   OR OLD.sandbox_addresses           IS DISTINCT FROM NEW.sandbox_addresses)
 ```
 
-That is the definition as of `069`. `023` replaced `020`'s two-column version
+That is the definition as of `072`. `023` replaced `020`'s two-column version
 with `CREATE OR REPLACE FUNCTION` plus a drop and recreate of the trigger, and
 `028` did the same to add the fifth column, `038` the sixth and seventh, `042` the five email values, `045` the two
-drip settings, `050` `storm_states`, `060` `zone_observer_wording_approved`, `067` `session_max_hours` and `069` `jurisdiction_near_boundary_m`.
+drip settings, `050` `storm_states`, `060` `zone_observer_wording_approved`, `067` `session_max_hours`, `069` `jurisdiction_near_boundary_m` and `072` the send sandbox's two columns.
 Scoped to the settings columns, and still **not** `global_sessions_invalidated_at`,
 because the boot-everyone route updates that column on the same row; unscoped, that update fired
 the trigger and demanded attribution it has no reason to set. The `WHEN`

@@ -67,6 +67,11 @@ What exists for Phase 5: a Constant Contact send path, built and rehearsed on `h
 but **never used to send to a real recipient**. `hail-dev`'s 17 `sent_emails` rows (2026-10-09
 to 11-03) are all rehearsal sends to the developer's test addresses; production has none. The
 code is on `rbi-hail01` too, since `v0.9.0`.
+- **The send sandbox (item 317, `sql/072`, on `hail-dev` 2026-11-30).** While `settings.send_sandbox` is on, a
+  send reaches only `settings.sandbox_addresses` (admin page, Email): the engine narrows the list, `deliver.py`
+  looks again, and the trigger `sent_emails_sandbox` refuses any other recipient. On by default on both machines.
+  On `hail-dev` it is what keeps a rehearsal off RBI's real contact list, which is on the permission list there
+  since item 83; on production, unticking it is the last step before the first real send (`docs/deploy.md` §11).
 - **Provider access and suppression.** OAuth grants in `oauth_tokens`, and the
   unsubscribe sync into `dnc_list` (`cc_sync_runs`, `cc_sync_conflicts`, admin `/cc`).
   `dnc_list` holds 768 active suppressions (the 759 imported 2026-09-29 through the admin upload,

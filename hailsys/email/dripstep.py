@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 
 from hailsys.constantcontact import campaigns, unsubs
 from hailsys.db import get_connection
-from hailsys.email import deliver, send, templatestore
+from hailsys.email import deliver, sandbox, send, templatestore
 from hailsys.queries import dripfollowup, sendlist
 from hailsys.rentcast import client, dripplan
 from hailsys.rentcast import dripstep as rentcast_checks
@@ -199,7 +199,8 @@ def run_step(*, user_id, campaign_id, step_no, email_settings, sender, freshness
             if found["realtors"]:
                 if clock() - synced_at > RESYNC_AFTER:
                     result = sync(triggered_by=user_id)
-                allowed = {r["email"] for r in found["realtors"]}
+                # The sandbox (item 317) narrows the follow-up before Constant Contact is asked.
+                allowed = sandbox.narrow({r["email"] for r in found["realtors"]}, sandbox.allowed(conn))
                 contacts = deliver.lookup_contacts(sorted(allowed), cc=cc)
                 summary = send.queue_batch(
                     conn, user_id=user_id, email_settings=email_settings,
