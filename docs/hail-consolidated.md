@@ -154,7 +154,11 @@ Address Search were waived in outside the phases: the jurisdiction trial (item 1
 checks recorded so far) and the Address Search map (item 313).
 
 `rbi-hail01` runs release `v0.11.0` (deployed 2026-11-17, after this review), with all 69 migrations and both Address
-Search changes. It still cannot send (items 183, 96 and 189 open), only the developer
+Search changes. **Update 2026-11-30:** it runs `v0.13.0`, with all 72 migrations: RBI's contact database as an
+append-only contacts table filled by the same upload as the permission list (item 83, loaded on `hail-dev`, not yet
+on production), uploads that split a cell of several addresses (item 316), and a send sandbox in the database, on by
+default, which refuses any recipient not on its short list (item 317); on production, turning it off is the last step
+before the first real send. It still cannot send (items 183, 96 and 189 open), only the developer
 reaches it, and nothing has gone to a real recipient. It has no city boundaries, by decision, so the trial cannot run
 there (decision log 2026-11-13, addendum 2026-11-17).
 
