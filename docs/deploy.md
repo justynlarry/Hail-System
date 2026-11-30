@@ -201,7 +201,8 @@ Detail: `docs/server-setup.md`, "Data on a new server" (decided 2026-11-02). In 
       2026-11-30, check the preview shows 38,964 addresses to add and 11 flagged, Add, then delete the file on both
       machines. Later monthly uploads (new records only) go on the same tab. **Done on `rbi-hail01` 2026-11-30:**
       59,244 records, 38,964 service clients, 344 of them on the do-not-contact list (a first upload on the Permission
-      list tab by mistake was discarded unadded).
+      list tab by mistake was discarded unadded). The file was deleted from `hail-dev` the same day and was never on
+      this server (it was uploaded from a workstation). Each later monthly upload: delete the file once it is added.
 - [x] The public data rebuilt by backfill: IEM from 2004, radar (about 2½ hours), the warnings before the radar (item 307), CoCoRaHS, then likelihood.
 - [x] The timers: `sudo cp systemd/* /etc/systemd/system/`, `sudo systemctl daemon-reload`,
       `sudo systemctl enable --now` on the eight `.timer` units.

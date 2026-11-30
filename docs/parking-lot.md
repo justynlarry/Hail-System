@@ -918,6 +918,11 @@ Records are never deleted in the in-house system, so a missing record needs no h
 only (gitignored; how it was cleaned is in item 316). Nothing is loaded on either machine: `hail-dev`'s `send_permission`
 holds only the 14 rehearsal realtors. The load goes to `hail-dev` first; `rbi-hail01` follows once the developer has
 checked it (`docs/deploy.md` §7), and needs the file copied over as the DNC file was, then deleted.
+**Update, end of 2026-11-30:** both machines are loaded, and both exports (the original and the cleaned file) were
+deleted from `hail-dev`'s `reference/`; a search of both machines found no other copy (the production upload was made
+from the developer's workstation, whose copy in its `/tmp` the developer deletes). Neither file was ever in git. The
+276 records whose only address was RBI's own (282 rows, removed from the cleaned file) are not in `contacts`: the
+in-house system is now their only home, and a re-export brings them back if they are ever wanted.
 
 **Decided 2026-11-30 (developer):** `Notes` is stored. The two "no longer work with" contacts go on `dnc_list`: Id
 1441151 and Id 1483791 (their addresses), added by hand on the admin page's DNC
