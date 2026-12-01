@@ -181,7 +181,7 @@ append-only by trigger, the view `contacts_current`, and the staging tables `con
 `hailsys/queries/emailaddr.py` (the address splitter the permission upload shares, item 316) and
 `hailsys/queries/contactimport.py`; the admin page's Contacts tab uploads the in-house export, which fills the contacts
 and the `service_client` permission list in one Add, and searches it. `Type` is kept, not a send rule. Loaded on
-`hail-dev` 2026-11-30; not on `rbi-hail01` (it needs a release, then the upload). Slices 3 and 4 were keyed by Claude
+both machines 2026-11-30 (`rbi-hail01` in `v0.13.0`). Slices 3 and 4 were keyed by Claude
 at the developer's request (decision log 2026-11-30).
 
 Phases in order: 0 groundwork → 1 IEM ingest + zip mapping → 2 storm browser

@@ -804,8 +804,9 @@ needs a transactional sending path.
 
 ## 83. In-house realtor and contacts database
 
-**Status:** open — the contacts table waived in 2026-11-30 (decision log), built and loaded on `hail-dev` 2026-11-30;
-not on `rbi-hail01` (it comes in a release, then the load). Was: open; then planned, not built.
+**Status:** resolved 2026-11-30 — the contacts table waived in 2026-11-30 (decision log), built, and loaded on both
+machines the same day (`hail-dev`, then `rbi-hail01` in `v0.13.0`). Each later monthly upload is routine
+(`docs/deploy.md` §7), not this item. Was: open; then planned, not built.
 
 A searchable store of known realtors, beyond what `realtors` holds from
 RentCast pulls, with a different email template for agents RBI already
@@ -1518,7 +1519,8 @@ and not lost. Which provider is still open (item 119).
 
 ## 126. Realtor deduplication rule — decided, not built; supersedes the 2026-09-01 decision
 
-**Status:** open (parked) — gated on item 83 (the RBI realtor import)
+**Status:** open — unblocked 2026-11-30, when item 83 (the RBI contact import) landed; the three sub-questions below
+are the developer's to decide. Was: open (parked), gated on item 83.
 
 **Supersedes** `docs/decision-log.md`, "No realtor deduplication beyond
 exact normalized email" (2026-09-01). The rule: dedupe on matching
@@ -1540,6 +1542,10 @@ no-dedup basis.
 against the pre-import data, would just need redoing.
 
 **Re-checked 2026-10-28 (sweep):** still not built; `realtors` now has 9,203 rows (7,082 above).
+
+**Unblocked 2026-12-01:** item 83 is loaded on both machines, so the trigger above has fired. `realtors` has 9,213
+rows and 9,213 distinct addresses on `hail-dev` (the exact-email rule already holds by `email_norm`); the name-plus-phone
+half and the three sub-questions are what remain.
 
 ## 129. The Constant Contact export may be missing ~9 months of unsubscribes
 
@@ -1712,7 +1718,8 @@ in the preheader, the panel and each row, and a block-built template's "Nearest 
 
 ## 138. Re-run the RentCast/DNC/in-house comparison once the updated in-house realtor list arrives
 
-**Status:** open
+**Status:** resolved 2026-12-01 (re-run on `hail-dev` against item 83's contact load; the Constant Contact third moves
+to item 189)
 
 The comparisons in items 55/83/122 were run against `realtors` at 7,082
 rows and `Final Realtor Database-09-25.csv`. As of 2026-09-29, `realtors`
@@ -1731,6 +1738,25 @@ about to be superseded:**
 **When:** as soon as the updated in-house realtor list is available —
 re-run all three comparisons (item 122's pattern) against current data,
 not these interim numbers.
+
+**Re-run 2026-12-01, `hail-dev`, read only** (distinct lowercased addresses; DNC means active entries). The in-house
+side is now RBI's full contact database (item 83: 59,244 records, 39,021 addresses in `contacts_current`), not the
+4,187-contact realtor file, so "in-house" counts are not like for like with the 2026-09 figures.
+
+| Measure | 2026-09-28/29 | 2026-12-01 |
+|---|---|---|
+| RentCast agent addresses (`realtors`) | 7,082, then 9,163 | 9,213 |
+| In-house addresses | 4,187 | 39,021 |
+| Active DNC entries | 719 | 783 |
+| Agents on DNC | 83, then 118 | 121 (1.3%) |
+| Agents also in-house | 675, then 780 | 1,698 (18.4%) |
+| ...of those, on DNC | 0, then 4 | 54 |
+| In-house addresses on DNC | 0 | 344 |
+| Agents on the permission list and not on DNC | (no list) | 1,657 |
+
+The 1,657 are the agents a report send could reach on `hail-dev` once the send sandbox (item 317) is off. The third
+comparison, against Constant Contact, is not re-run: the only export on hand is the two-year-old one (item 122); it
+waits on the current subscriber export, uploaded under item 189 (`docs/deploy.md` §7).
 
 ## 140. Match page: mark, don't hide, listings past the freshness threshold
 
