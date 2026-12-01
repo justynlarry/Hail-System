@@ -106,6 +106,9 @@ Jen Watson may exist five times under five email addresses. That is acceptable.
 one. Over-emailing is a recoverable annoyance; wrongly silencing a working agent
 is invisible and permanent. Asymmetric risk, so err toward contact.
 
+*Superseded by item 126's name-plus-phone rule (2026-09-28), then reinstated 2026-12-01: see "Realtor dedup: exact
+email only; DNC per address".*
+
 ---
 
 ## 2026-09-01 — Suppression is a separate table keyed on email, not a flag on realtors
@@ -8301,3 +8304,28 @@ disconnection depends on someone remembering to undo it after each rehearsal, an
 stop matching production.
 **Revisit when:** production's first real send is near (the switch-off step), or a second kind of test recipient is
 needed (a per-machine list would then be its own decision).
+
+---
+
+## 2026-12-01 — Realtor dedup: exact email only; DNC per address
+
+**Decision (developer, item 126):** drop item 126's name-plus-phone rule and keep the 2026-09-01 rule, "No realtor
+deduplication beyond exact normalized email", which is reinstated.
+
+1. **Rows merge only when the address is the same.** Already enforced: `realtors_email_norm_uq` is unique on
+   `email_norm` (lowercased and trimmed), so RentCast cannot add a second row for one address, and nothing more is
+   built. An agent who uses several addresses (one RBI knows, one on RentCast, one for particular clients) keeps a row
+   for each.
+2. **No phone matching**, of the agent's phone or the office's: with no merging beyond the address, the question does
+   not arise.
+3. **`dnc_list` applies to the address on it, not to a person.** The send-time check already matches on `email_norm`
+   only (the 2026-09-01 entry "Suppression is a separate table keyed on email"), which is also how a CAN-SPAM opt-out
+   applies. When someone tells RBI in person or by phone to stop emailing them, that is a request from the person:
+   staff add every address RBI knows for them on the admin page's DNC form, by hand, as was done for the "no longer
+   work with" contacts in item 83. An office practice, not code.
+
+**Why:** each extra address an agent uses is extra reach, and RBI does not want to miss a client opportunity unless it
+is certain the person asked not to be contacted; sending to an address that is not on the list breaks no rule. Matching
+on name and phone also risked merging different agents who share an office line.
+**Revisit when:** a duplicate-address problem is seen that the unique index does not catch, or a person-level opt-out
+is missed because one of their addresses was not added by hand.

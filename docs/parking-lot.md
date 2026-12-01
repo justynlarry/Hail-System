@@ -1519,8 +1519,9 @@ and not lost. Which provider is still open (item 119).
 
 ## 126. Realtor deduplication rule — decided, not built; supersedes the 2026-09-01 decision
 
-**Status:** open — unblocked 2026-11-30, when item 83 (the RBI contact import) landed; the three sub-questions below
-are the developer's to decide. Was: open (parked), gated on item 83.
+**Status:** resolved 2026-12-01 — decided, nothing to build: exact email only, the 2026-09-01 rule reinstated (decision
+log 2026-12-01, "Realtor dedup: exact email only; DNC per address"). Was: open, unblocked 2026-11-30; before that open
+(parked), gated on item 83.
 
 **Supersedes** `docs/decision-log.md`, "No realtor deduplication beyond
 exact normalized email" (2026-09-01). The rule: dedupe on matching
@@ -1546,6 +1547,14 @@ against the pre-import data, would just need redoing.
 **Unblocked 2026-12-01:** item 83 is loaded on both machines, so the trigger above has fired. `realtors` has 9,213
 rows and 9,213 distinct addresses on `hail-dev` (the exact-email rule already holds by `email_norm`); the name-plus-phone
 half and the three sub-questions are what remain.
+
+**Decided 2026-12-01 (developer).** The name-plus-phone half is dropped; the rule is exact normalized email, which
+`realtors_email_norm_uq` already enforces.
+- **Link, don't delete:** nothing is merged or deleted unless the address is the same; an agent's other addresses are
+  kept as separate rows, for reach.
+- **Phone match scope:** does not arise, with no phone matching.
+- **DNC across a merged group:** there are no merged groups; `dnc_list` blocks the address on it only. A spoken
+  "stop emailing me" is handled by adding every known address for the person by hand.
 
 ## 129. The Constant Contact export may be missing ~9 months of unsubscribes
 
