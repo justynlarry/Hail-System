@@ -4417,6 +4417,16 @@ rewrite. **When:** revisit if this repo is set up for another company (their reh
 the guards in `rehearse_send.py:16` and `rehearse_drip.py:31` only allow these), or if the test inbox changes. Point G
 (RBI's sender defaults in `sql/042`) stays open.
 
+**Discussed 2026-12-10 (developer and Claude; nothing decided).** The developer wants a generic system that advances
+with RBI's, run on the old VM on the Proxmox cluster (shut down). The approach suggested was not to fork:
+`Hail-System` becomes the generic product, and RBI's material (templates, logo and badges, coverage zips, sender
+defaults, dev seeds) moves to a separate RBI pack repo laid over a release tag at deploy, which is also item 274's file
+boundary. Each customer gets its own install (point E), not multi-tenant SaaS. Suggested order: a `release.sh` guard that
+refuses RBI or Denver strings outside the pack; settings for points 1, 2, 3, 6 and 7; a new migration for G; the brand
+move (5, B, F, H); tests on a fictional brand (I); then the old VM rebuilt from `docs/deploy.md` (it may hold RBI data)
+with a demo pack, ideally for another state. Still to decide: the model (point E) and a decision-log waiver, since this
+work is outside the phases.
+
 **Related:** items 203, 216, 274; decision log 2026-09-01, 2026-09-09, 2026-10-20.
 
 
